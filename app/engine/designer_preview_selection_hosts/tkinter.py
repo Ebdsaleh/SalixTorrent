@@ -66,6 +66,49 @@ class TkinterDesignerPreviewSelectionHost:
                 pass
         metadata["highlights"] = []
 
+    def drop_target(self, binding, x, y):
+        """Exact deepest native widget/mount hit, including its native children."""
+        if not self.exists(binding):
+            return None
+        surface = self._renderer.native_widget(binding.surface)
+        try:
+            widget = surface.winfo_containing(x, y)
+        except Exception:
+            return None
+        by_widget = {widget: node_id for node_id, item in binding.targets.items()
+                     for widget in self._widgets(item)}
+        while widget is not None:
+            if widget in by_widget:
+                return by_widget[widget]
+            if widget is surface:
+                break
+            widget = getattr(widget, "master", None)
+        return None
+
+    def highlight_drop(self, binding, node_id):
+        """Disposable outline strips do not alter native layout or selection."""
+        metadata = binding.metadata
+        if not isinstance(metadata, dict):
+            return
+        for strip in metadata.pop("drop_strips", ()):
+            if self._widget_exists(strip):
+                strip.destroy()
+        if node_id is None:
+            return
+        item = binding.targets.get(node_id)
+        mount = getattr(item, "mount", None)
+        if mount is None or not self._widget_exists(mount):
+            return
+        from tkinter import Frame
+        strips = []
+        metadata["drop_strips"] = strips
+        for geometry in (dict(relwidth=1, height=2), dict(relwidth=1, height=2, rely=1, anchor="sw"),
+                         dict(relheight=1, width=2), dict(relheight=1, width=2, relx=1, anchor="ne")):
+            strip = Frame(mount, background="#249c50", takefocus=False)
+            strips.append(strip)
+            strip.place(**geometry)
+            strip.lift()
+
     def _bind_targets(
         self,
         binding: DesignerPreviewSelectionBinding,
@@ -73,6 +116,7 @@ class TkinterDesignerPreviewSelectionHost:
     ) -> None:
         metadata = binding.metadata
         assert isinstance(metadata, dict)
+        self.highlight_drop(binding, None)
         self._clear_bindings(metadata)
         self._clear_highlight(metadata)
         binding.targets.clear()
@@ -163,6 +207,7 @@ class TkinterDesignerPreviewSelectionHost:
             return
         metadata = binding.metadata
         if isinstance(metadata, dict):
+            self.highlight_drop(binding, None)
             self._clear_bindings(metadata)
             self._clear_highlight(metadata)
             metadata.clear()

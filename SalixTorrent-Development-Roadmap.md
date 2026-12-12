@@ -1,8 +1,8 @@
 # SalixTorrent Development Roadmap
 
 **Current application version string:** `0.5.1`
-**Roadmap status:** v0.5.1 remains released/tagged; post-v0.5.1 Tranche 12 is published on `dev` at `d442a18c723cf13fc616880a4e025c3ae9f32f40`; Tranche 13 and 14A reconstructions are prepared, pending Windows acceptance.
-**Current implementation checkpoint:** post-v0.5.1 Tranche 14A reconstruction adds backend-neutral palette preview-drop planning and checked insertion over the prepared Tranche 13 hierarchy insertion boundary; native gesture wiring remains next.
+**Roadmap status:** v0.5.1 remains released/tagged; post-v0.5.1 Tranche 12 is published on `dev` at `d442a18c723cf13fc616880a4e025c3ae9f32f40`; Tranche 13 and 14A reconstructions and Tranche 14B1 preparation remain pending Windows acceptance.
+**Current implementation checkpoint:** post-v0.5.1 Tranche 14B1 adds shared palette gesture routing and Tkinter native drag over T14AR. Dear PyGui wiring remains next.
 **Historical post-v0.5.1 Tranche-11 real Windows regression baseline:** 946 / 946 in both accepted post-v0.5.1 Tranche-11 discovery forms with one expected non-Windows shell-behavior skip; layout/drag 23 / 23, designer/relocation 334 / 334, GUI components 64 / 64 and Tkinter 46 / 46; visual smoke and pre-commit passed; Tranche 11 is published at `7bc5192ccbd486483967351e016a066d3e94d9ce`.
 **Accepted Tranche 12 baseline:** 643 / 643 in both real-Windows discovery forms with one expected skip; preview 12 / 12, designer/relocation 56 / 56, GUI components 64 / 64, Tkinter 22 / 22, visuals and pre-commit passed; closure/push checkpoint `8d05ca8b059cef0ba386f324c215f2e80a9bfa83`
 **Accepted Tranche 13 baseline:** 655 / 655 in both real-Windows discovery forms with one expected skip; preview host 11 / 11, designer/relocation 67 / 67, GUI components 64 / 64, Tkinter 23 / 23, localization current, visuals and pre-commit passed; implementation `ddfb3ef2269acb33484cd6fe2f99af47fa40140f`, closure/push checkpoint `4b0968bfdf91ce040eeefd641b1e315244a325e6`
@@ -1084,6 +1084,10 @@ Add before/into/after planning over the current immutable snapshot. Same-parent 
 
 Expected gates: 10 focused preview-drop, 368 designer/relocation, 64 GUI components, 47 Tkinter and 981 complete discovery tests; localization, headless, compile, Git, native visual and pre-commit acceptance remain required. No Windows acceptance or source publication claim is made.
 
+
+### A39. Palette drag routing and Tkinter adapter — post-v0.5.1 Tranche 14B1 preparation
+
+The presentation-only gesture router freezes the palette type and preview generation, uses a five-pixel threshold, and retires a token before committing. Tkinter uses a dedicated Drag column and exact native hit testing; eligible hover targets show a transient outline, and the existing checked insertion selects/reveals the result once. No fallback to ancestors or explicit Placement. Double-click and Return retain ordinary palette activation. Dear PyGui arbitration/wiring remains the next bounded checkpoint. Expected gates: 15 focused, 383 designer/relocation, 64 GUI, 48 Tkinter, 997 discovery. No Windows acceptance or source publication claim.
 
 ---
 

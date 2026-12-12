@@ -4,6 +4,12 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Ecosystem Extraction — Palette gesture routing and Tkinter drag (post-v0.5.1 Tranche 14B1 preparation)
+
+- Add presentation-scoped token/threshold routing over the existing checked preview-drop planner. Hover is neutral; stale generations, invalid targets, active Placement and drafts cannot insert; release replans once.
+- Tkinter palette Drag column is distinct from ordinary label double-click and Return. Exact native hit testing and transient green outline belong to the preview host; cleanup on cancellation, refresh, focus loss and release. Preserve one checked insertion and Undo/Redo.
+- Add 15 routing/integration tests and one live Tkinter regression. Expected discovery 997; Dear PyGui native wiring and Windows acceptance remain outstanding.
+
 ### Ecosystem Extraction — Palette preview placement planning (post-v0.5.1 Tranche 14A reconstruction)
 
 - Split non-dispatching catalog request creation from ordinary palette activation. Explicit Placement remains the existing click workflow.

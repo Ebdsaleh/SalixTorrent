@@ -20,6 +20,7 @@ class TkinterDesignerComponentPaletteHost:
         self.renderer = renderer
         self.height_rows = max(5, int(height_rows))
         self._ids = count(1)
+        self._drag = None
 
     @staticmethod
     def _exists_widget(widget) -> bool:
@@ -42,6 +43,9 @@ class TkinterDesignerComponentPaletteHost:
         if tree is None or not self._exists_widget(tree):
             raise RuntimeError("Tkinter component palette tree is unavailable")
 
+        drag = metadata.get("drag")
+        if drag is not None:
+            drag.cancel()
         existing = tree.get_children("")
         if existing:
             tree.delete(*existing)
@@ -64,7 +68,8 @@ class TkinterDesignerComponentPaletteHost:
             for entry in by_category.get(category, ()):
                 iid = f"ecosystem_designer_palette_item_{next(self._ids)}"
                 suffix = "  ▸" if entry.accepts_children else ""
-                tree.insert(category_iid, "end", iid=iid, text=f"{entry.label}{suffix}")
+                tree.insert(category_iid, "end", iid=iid, text=f"{entry.label}{suffix}",
+                            values=("Drag",) if drag is not None else ())
                 binding.items[entry.component_type_key] = iid
                 reverse[iid] = entry.component_type_key
 
@@ -109,6 +114,9 @@ class TkinterDesignerComponentPaletteHost:
             metadata = binding.metadata if isinstance(binding.metadata, dict) else {}
             if metadata.get("closed"):
                 return None
+            if _event is not None and getattr(_event, "num", None) == 1:
+                if tree.identify_column(_event.x) != "#0":
+                    return "break"
             selection = tuple(tree.selection())
             iid = str(selection[0]) if selection else str(tree.focus())
             component_key = str(metadata.get("reverse", {}).get(iid, ""))
@@ -120,7 +128,58 @@ class TkinterDesignerComponentPaletteHost:
         tree.bind("<Double-1>", activate_current, add="+")
         tree.bind("<Return>", activate_current, add="+")
         self._populate(binding, state)
+        if self._drag is not None:
+            self.enable_drag(binding, self._drag)
         return binding
+
+    def enable_drag(self, binding, drag):
+        """Install a distinct drag column; label double-click/Return stay intact."""
+        metadata = binding.metadata
+        tree = metadata["tree"]
+        self._drag = drag
+        metadata["drag"] = drag
+        tree.configure(columns=("drag",), displaycolumns=("drag",))
+        tree.column("#0", width=150, stretch=True)
+        tree.column("drag", width=48, minwidth=48, stretch=False, anchor="center")
+        for iid in binding.items.values():
+            tree.item(iid, values=("Drag",))
+
+        def press(event):
+            if metadata.get("closed") or tree.identify_column(event.x) != "#1":
+                return None
+            key = metadata["reverse"].get(tree.identify_row(event.y))
+            if key:
+                tree.focus_set()
+                drag.press(key, event.x_root, event.y_root)
+            return "break"
+
+        def motion(event):
+            if drag.token is not None:
+                drag.motion(event.x_root, event.y_root)
+                return "break"
+
+        def release(event):
+            if drag.token is not None:
+                drag.release(event.x_root, event.y_root)
+                return "break"
+
+        def cancel(_event=None):
+            if drag.token is not None:
+                drag.cancel()
+                return "break"
+
+        def double_press(event):
+            if tree.identify_column(event.x) == "#1":
+                return press(event)
+            return metadata["activate_current"](event)
+
+        tree.bind("<ButtonPress-1>", press, add="+")
+        tree.bind("<Double-1>", double_press)
+        tree.bind("<B1-Motion>", motion, add="+")
+        tree.bind("<ButtonRelease-1>", release, add="+")
+        tree.bind("<Escape>", cancel, add="+")
+        tree.bind("<FocusOut>", cancel, add="+")
+        tree.bind("<Unmap>", cancel, add="+")
 
     def update(
         self,
@@ -133,6 +192,8 @@ class TkinterDesignerComponentPaletteHost:
         return self._exists_widget(binding.panel)
 
     def dispose(self, binding: DesignerComponentPaletteBinding) -> None:
+        if isinstance(binding.metadata, dict) and binding.metadata.get("drag") is not None:
+            binding.metadata["drag"].cancel()
         if self._exists_widget(binding.panel):
             try:
                 binding.panel.destroy()

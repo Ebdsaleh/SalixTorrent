@@ -683,6 +683,82 @@ class TkinterBackendLiveTests(unittest.TestCase):
         self.assertTrue(palette.dispose())
         self.assertTrue(workspace.close())
 
+    def test_palette_drag_column_inserts_on_exact_preview_target(self):
+        from app.engine.designer_palette_preview_drag import PalettePreviewDrag
+        from app.framework.designer import DesignerIdentityMap, capture_component_tree
+        from tests.presentation.test_designer_component_placement import FakePlacementHost
+
+        leaf = Button("Run")
+        target = ControlColumn((leaf,), layout=ControlLayout(width=220, height=150))
+        ids = DesignerIdentityMap(prefix="tk-drop")
+        ids.bind(target, "target")
+        ids.bind(leaf, "leaf")
+        parent = ControlColumn(layout=ControlLayout(width=300, height=170))
+        preview = ControlColumn(layout=ControlLayout(width=300, height=220))
+        parent.build(renderer=self.renderer)
+        preview.build(renderer=self.renderer)
+        workspace = DesignerWorkspace(
+            DesignerProjectFile.create(capture_component_tree(target, identities=ids)),
+            context=DesignerPreviewContext(layout_coordinator=LayoutCoordinator(TkinterLayoutHost(self.renderer))),
+            renderer=self.renderer, parent=preview.require_item(),
+        )
+        palette_host = TkinterDesignerComponentPaletteHost(self.renderer)
+        requests, errors, inserted = [], [], []
+        palette = DesignerComponentPalette(workspace, palette_host, component_keys=("control.label",), on_request=requests.append)
+        binding = palette.build(parent=parent.require_item())
+        selection_host = TkinterDesignerPreviewSelectionHost(self.renderer)
+        selection = DesignerPreviewSelectionSurface(workspace, selection_host)
+        selection.build(parent=preview.require_item())
+        placement = DesignerComponentPlacementSurface(workspace, FakePlacementHost())
+        def on_insert(node_id):
+            inserted.append(node_id)
+            selection.refresh()
+        drag = PalettePreviewDrag(palette, placement,
+            hit_test=lambda x, y: selection_host.drop_target(selection.binding, x, y),
+            highlight=lambda node: selection_host.highlight_drop(selection.binding, node),
+            on_insert=on_insert, on_error=errors.append)
+        palette_host.enable_drag(binding, drag)
+        tree = binding.metadata["tree"]
+        try:
+            self.root.deiconify()
+            self.root.update()
+            x, y, w, h = tree.bbox(binding.items["control.label"], "drag")
+            x, y = x+w//2, y+h//2
+            self.assertEqual("#1", tree.identify_column(x))
+            mount = selection.binding.targets["target"].mount
+            tx = mount.winfo_rootx()+mount.winfo_width()-10
+            ty = mount.winfo_rooty()+mount.winfo_height()-10
+            self.assertEqual("target", selection_host.drop_target(selection.binding, tx, ty))
+            def press():
+                tree.event_generate("<ButtonPress-1>", x=x, y=y)
+                self.root.update()
+            def move(event):
+                tree.event_generate(event, x=tx-tree.winfo_rootx(), y=ty-tree.winfo_rooty(), rootx=tx, rooty=ty)
+                self.root.update()
+            press()
+            move("<B1-Motion>")
+            self.assertEqual(4, len(selection.binding.metadata["drop_strips"]))
+            self.assertEqual(0, workspace.session.undo_depth)
+            drag.cancel()
+            self.assertNotIn("drop_strips", selection.binding.metadata)
+            move("<ButtonRelease-1>")
+            self.assertEqual(0, workspace.session.undo_depth)
+            press()
+            move("<B1-Motion>")
+            move("<ButtonRelease-1>")
+            self.assertEqual([], errors)
+            self.assertEqual([], requests)
+            self.assertEqual(1, len(inserted))
+            self.assertEqual(1, workspace.session.undo_depth)
+            self.assertEqual(inserted[0], workspace.state.selected_id)
+            self.assertNotIn("drop_strips", selection.binding.metadata)
+            self.assertTrue(workspace.undo())
+            self.assertTrue(workspace.redo())
+        finally:
+            palette.dispose()
+            selection.dispose()
+            workspace.close()
+
     def test_designer_component_placement_presents_real_tkinter_form_and_commits(self):
         from app.framework.designer import DesignerIdentityMap, capture_component_tree
 

@@ -433,6 +433,26 @@ def _run(backend_name: str, *, smoke_seconds: float = 0.0) -> int:
     preview_resize.build(parent=preview_parent.require_item())
     holder["preview_resize"] = preview_resize
 
+    if backend_name == "tkinter":
+        from app.engine.designer_palette_preview_drag import PalettePreviewDrag
+
+        def on_drop_insert(node_id):
+            hierarchy_panel.refresh()
+            inspector_panel.refresh()
+            preview_selection.refresh()
+            preview_resize.refresh()
+            status.set_text(f"Dropped component: {node_id}")
+
+        palette_drag = PalettePreviewDrag(
+            palette, placement,
+            hit_test=lambda x, y: preview_selection_host.drop_target(preview_selection.binding, x, y),
+            highlight=lambda node_id: preview_selection_host.highlight_drop(preview_selection.binding, node_id),
+            on_insert=on_drop_insert,
+            on_error=on_placement_error,
+        )
+        palette_host.enable_drag(palette.binding, palette_drag)
+        holder["palette_drag"] = palette_drag
+
     def on_request(request):
         status.set_text(f"Shell request: {request.kind.value}")
         return request
@@ -471,10 +491,10 @@ def _run(backend_name: str, *, smoke_seconds: float = 0.0) -> int:
             on_stop=lambda: (
                 shortcuts.dispose(),
                 menu.dispose(),
+                palette.dispose(),
                 preview_resize.dispose(),
                 preview_selection.dispose(),
                 placement.dispose(),
-                palette.dispose(),
                 hierarchy_panel.dispose(),
                 inspector_panel.dispose(),
                 workspace.close(),
