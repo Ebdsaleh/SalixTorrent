@@ -778,6 +778,42 @@ class TkinterBackendLiveTests(unittest.TestCase):
         self.assertTrue(panel.dispose())
         self.assertTrue(workspace.close())
 
+    def test_hierarchy_insertion_drag_shows_feedback_and_commits_once(self):
+        from app.framework.designer import DesignerIdentityMap, capture_component_tree
+
+        a, b, c = Button("A"), Button("B"), Button("C")
+        root = ControlColumn((a, b, c))
+        ids = DesignerIdentityMap(prefix="tk-insertion")
+        for obj, key in ((root,"root"),(a,"a"),(b,"b"),(c,"c")):
+            ids.bind(obj,key)
+        workspace = DesignerWorkspace.create(capture_component_tree(root, identities=ids))
+        parent = ControlColumn(layout=ControlLayout(width=FILL, height=240))
+        parent.build(renderer=self.renderer)
+        panel = DesignerHierarchyPanel(workspace, TkinterDesignerHierarchyPanelHost(self.renderer))
+        binding = panel.build(parent=parent.require_item())
+        tree = binding.metadata["tree"]
+        try:
+            self.root.deiconify()
+            self.root.update()
+            x,y,w,h = tree.bbox(binding.rows["c"])
+            tree.event_generate("<ButtonPress-1>", x=x+30, y=y+h//2)
+            self.root.update()
+            x,y,w,h = tree.bbox(binding.rows["a"])
+            tree.event_generate("<B1-Motion>", x=x+30, y=y+1)
+            self.root.update()
+            self.assertEqual("Before a", binding.metadata["drag_feedback"].get())
+            self.assertTrue(binding.metadata["drag_indicator"].winfo_ismapped())
+            self.assertEqual(0, workspace.session.undo_depth)
+            tree.event_generate("<ButtonRelease-1>", x=x+30, y=y+1)
+            self.root.update()
+            self.assertEqual(["c","a","b"], [ch.node.node_id for ch in workspace.session.snapshot.root.children])
+            self.assertEqual(1,workspace.session.undo_depth)
+            self.assertFalse(binding.metadata["drag_indicator"].winfo_ismapped())
+            self.assertEqual("",binding.metadata["drag_feedback"].get())
+        finally:
+            panel.dispose()
+            workspace.close()
+
     def test_designer_preview_selection_clicks_real_tkinter_preview_and_highlights(self):
         from app.framework.designer import DesignerIdentityMap, capture_component_tree
 

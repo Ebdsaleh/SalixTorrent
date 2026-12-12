@@ -4,6 +4,12 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Ecosystem Extraction — Hierarchy insertion (post-v0.5.1 Tranche 13 reconstruction)
+
+- Add backend-neutral before/into/after drop planning against stable IDs. Same-parent adjacency uses checked reorder and retains relationship metadata; cross-parent adjacency requires an unambiguous metadata-free slot. Root, cycles, stale/missing IDs, and active preview drafts are refused.
+- Dear PyGui presents explicit Before/After drop targets alongside the existing append-as-child row; Tkinter provides eligible row-third feedback and insertion lines. Root rows no longer advertise a Dear PyGui source payload.
+- Preserve one checked workspace transaction, selection/focus/reveal and undo/redo. Add 14 focused regressions, a live Tkinter drag regression, and extend the copied/renamed framework proof. Expected discovery: 971, designer/relocation: 358, Tkinter: 47. Native Windows validation and visual acceptance remain pending.
+
 ### Ecosystem Extraction — Live Inspector Scrub Preview (post-v0.5.1 Tranche 12)
 
 - Published Tranche 11 at `7bc5192ccbd486483967351e016a066d3e94d9ce` (`Add designer layout autonomy and hierarchy reparenting`) after the exact 25-file / 909-insertion / 25-deletion boundary passed real-Windows acceptance, was pushed to `dev`, and `HEAD == origin/dev` was verified clean.

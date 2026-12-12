@@ -50,6 +50,18 @@ class DearPyGuiDesignerHierarchyPanelHost:
                 else:
                     dpg.add_spacer(width=28)
 
+                # Compact explicit insertion targets; the row itself retains
+                # the original append-as-child gesture.
+                if row.parent_id:
+                    for position, caption in (("before", "Before"), ("after", "After")):
+                        dpg.add_button(
+                            label=caption, width=48,
+                            user_data=(row.node_id, position),
+                            payload_type="salix_designer_hierarchy_node",
+                            drop_callback=lambda _s, source_id, target: on_reparent(
+                                source_id, target[0], target[1]
+                            ),
+                        )
                 label = f"{row.type_key}  [{row.node_id}]"
                 if row.focused:
                     label += "  *"
@@ -64,7 +76,7 @@ class DearPyGuiDesignerHierarchyPanelHost:
                     ),
                 )
                 binding.rows[row.node_id] = item
-                if row.parent_id is not None:
+                if row.parent_id:
                     # Native DPG drag payloads carry only the stable node ID.
                     # Reparent/slot/history policy remains in the framework
                     # presenter and immutable snapshot model.

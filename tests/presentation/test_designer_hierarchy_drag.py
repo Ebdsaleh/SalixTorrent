@@ -220,7 +220,7 @@ class DesignerHierarchyDragTests(unittest.TestCase):
 
     def test_root_has_no_dpg_drag_payload_but_remains_valid_drop_target_by_contract(self):
         source = (PROJECT_ROOT / "app" / "engine" / "designer_hierarchy_panel_hosts" / "dearpygui.py").read_text(encoding="utf-8")
-        self.assertIn("if row.parent_id is not None", source)
+        self.assertIn("if row.parent_id:", source)
         _, snapshot = self._fixture()
         plan = plan_hierarchy_reparent(snapshot, "move", "root")
         self.assertEqual("root", plan.parent_id)

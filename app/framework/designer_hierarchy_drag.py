@@ -5,12 +5,13 @@ resolves that transient gesture into one explicit structural plan using the
 current immutable ``DesignerSnapshot``.  Concrete toolkits never choose child
 slots, relationship metadata, history behavior, or document ownership.
 
-This first drag slice is intentionally conservative: dropping *onto* a target
+The append-as-child slice is intentionally conservative: dropping *onto* a target
 means "append this node as a child" and is accepted only when the target exposes
 one unambiguous child slot that requires no relationship metadata.  Grids,
 tabs, split panes and positioned containers still require the explicit
 Placement surface because silently inventing coordinates/keys would corrupt
-structure semantics.
+structure semantics. Before/after gestures preserve relationships within a
+parent and use the same conservative rule when crossing parents.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from dataclasses import dataclass
 from collections.abc import Iterable, Mapping
 
 from .designer import DesignerSnapshot
-from .designer_structure import locate_designer_node
+from .designer_structure import ReparentDesignerNode, locate_designer_node
 
 
 def _node_id(value: object, *, field: str) -> str:
@@ -133,7 +134,49 @@ def plan_hierarchy_reparent(
     return DesignerHierarchyReparentPlan(source_id, target_id, slot, index)
 
 
+def plan_hierarchy_drop(
+    snapshot: DesignerSnapshot,
+    node_id: object,
+    target_id: object,
+    position: str = "into",
+) -> DesignerHierarchyReparentPlan:
+    """Resolve before/into/after against current stable IDs, not row indices.
+
+    Same-parent adjacency preserves the existing child relationship; crossing
+    parents is allowed only into an unambiguous metadata-free slot.
+    """
+    if position == "into":
+        return plan_hierarchy_reparent(snapshot, node_id, target_id)
+    if position not in ("before", "after"):
+        raise ValueError("unknown hierarchy drop position")
+    source = locate_designer_node(snapshot, node_id)
+    target = locate_designer_node(snapshot, target_id)
+    if source.parent_id is None:
+        raise ValueError("designer snapshot root cannot be reparented")
+    if target.parent_id is None:
+        raise ValueError("cannot insert beside the designer root")
+    if source.node_id == target.node_id:
+        raise ValueError("designer node cannot be dropped onto itself")
+    if target.parent_id in {n.node_id for n in _find_node(snapshot, source.node_id).walk()}:
+        raise ValueError("designer node cannot be reparented into its own subtree")
+    assert source.index is not None and target.index is not None and source.slot is not None
+    index = target.index + (position == "after")
+    if source.parent_id == target.parent_id:
+        # Indices refer to the sibling list after removing the dragged node.
+        index -= source.index < index
+        return DesignerHierarchyReparentPlan(source.node_id, target.parent_id, source.slot, index)
+    slot = _simple_child_slot(snapshot, target.parent_id)
+    if target.slot != slot:
+        raise ValueError("hierarchy drop target requires explicit Placement")
+    plan = DesignerHierarchyReparentPlan(source.node_id, target.parent_id, slot, index)
+    # Check structural rules without installing a candidate or touching history.
+    ReparentDesignerNode(plan.node_id, plan.parent_id, index=plan.index,
+                         slot=plan.slot, metadata=None).apply(snapshot)
+    return plan
+
+
 __all__ = [
     "DesignerHierarchyReparentPlan",
     "plan_hierarchy_reparent",
+    "plan_hierarchy_drop",
 ]

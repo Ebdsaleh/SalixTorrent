@@ -17,7 +17,8 @@ from dataclasses import dataclass
 from typing import Callable, Protocol, runtime_checkable
 
 from .designer_hierarchy import DesignerHierarchyRow
-from .designer_hierarchy_drag import plan_hierarchy_reparent
+from .designer_hierarchy_drag import plan_hierarchy_drop
+from .designer_structure import locate_designer_node
 from .designer_navigation import DesignerHierarchyReveal
 from .designer_workspace import DesignerWorkspace
 
@@ -48,7 +49,7 @@ class DesignerHierarchyPanelHost(Protocol):
         title: str = "",
         on_select: Callable[[str], object],
         on_toggle: Callable[[str], object],
-        on_reparent: Callable[[str, str], object],
+        on_reparent: Callable[..., object],
     ) -> DesignerHierarchyPanelBinding:
         ...
 
@@ -156,6 +157,9 @@ class DesignerHierarchyPanel:
                 raise ValueError(
                     "designer hierarchy panel host returned row bindings in an unexpected shape"
                 )
+        validator = getattr(self._host, "set_drop_validator", None)
+        if callable(validator):
+            validator(binding, self.can_reparent)
         self._parent = parent
         self._binding = binding
         return binding
@@ -216,8 +220,19 @@ class DesignerHierarchyPanel:
         self._notify_change()
         return changed
 
-    def reparent(self, node_id: object, parent_id: object) -> bool:
-        """Append one dragged node beneath an unambiguous simple container.
+    def can_reparent(self, node_id: object, target_id: object, position: str = "into") -> bool:
+        """Non-mutating semantic eligibility for optional native feedback."""
+        if self._workspace.state.closed or self._workspace.preview_host.has_preview_draft:
+            return False
+        try:
+            plan = plan_hierarchy_drop(self._workspace.session.snapshot, node_id, target_id, position)
+            source = locate_designer_node(self._workspace.session.snapshot, plan.node_id)
+            return (source.parent_id, source.index) != (plan.parent_id, plan.index)
+        except (KeyError, TypeError, ValueError):
+            return False
+
+    def reparent(self, node_id: object, parent_id: object, position: str = "into") -> bool:
+        """Drop one dragged node before, into or after the target stable ID.
 
         Native hosts report stable IDs only.  Slot/relationship policy is
         resolved here from the immutable designer snapshot before the existing
@@ -225,19 +240,18 @@ class DesignerHierarchyPanel:
         """
 
         try:
-            plan = plan_hierarchy_reparent(
-                self._workspace.session.snapshot,
-                node_id,
-                parent_id,
-            )
-            changed = self._workspace.reparent_node(
-                plan.node_id,
-                plan.parent_id,
-                index=plan.index,
-                slot=plan.slot,
-                metadata=None,
-                preserve_metadata=False,
-            )
+            snapshot = self._workspace.session.snapshot
+            if self._workspace.preview_host.has_preview_draft:
+                raise ValueError("finish the active preview draft before moving hierarchy nodes")
+            plan = plan_hierarchy_drop(snapshot, node_id, parent_id, position)
+            source = locate_designer_node(snapshot, plan.node_id)
+            if source.parent_id == plan.parent_id:
+                changed = self._workspace.move_node(plan.node_id, plan.index)
+            else:
+                changed = self._workspace.reparent_node(
+                    plan.node_id, plan.parent_id, index=plan.index,
+                    slot=plan.slot, metadata=None, preserve_metadata=False,
+                )
             if not changed:
                 return False
             self._workspace.select_and_focus_node(plan.node_id)

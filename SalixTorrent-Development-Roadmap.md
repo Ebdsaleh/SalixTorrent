@@ -1,9 +1,9 @@
 # SalixTorrent Development Roadmap
 
 **Current application version string:** `0.5.1`
-**Roadmap status:** v0.5.1 is released/tagged at `8212ac7cc26e4b781d2e5aa0aa3d5981c27022d0`; post-v0.5.1 Tranches 1 through 11 are published and Tranche 12 live Inspector scrub preview uses the full-commit Windows-acceptance workflow
-**Current implementation checkpoint:** post-v0.5.1 Tranche 12 gives the existing Inspector `<>` numeric scrub gesture an ephemeral live Preview path while preserving one checked commit on release; it is prepared over published Tranche 11 at `7bc5192ccbd486483967351e016a066d3e94d9ce`
-**Current real Windows regression baseline:** 946 / 946 in both accepted post-v0.5.1 Tranche-11 discovery forms with one expected non-Windows shell-behavior skip; layout/drag 23 / 23, designer/relocation 334 / 334, GUI components 64 / 64 and Tkinter 46 / 46; visual smoke and pre-commit passed; Tranche 11 is published at `7bc5192ccbd486483967351e016a066d3e94d9ce`.
+**Roadmap status:** v0.5.1 remains released/tagged; post-v0.5.1 Tranche 12 is published on `dev` at `d442a18c723cf13fc616880a4e025c3ae9f32f40`; Tranche 13 reconstruction is prepared, pending Windows acceptance.
+**Current implementation checkpoint:** post-v0.5.1 Tranche 13 reconstruction adds stable-ID before/into/after hierarchy insertion, with native adapters and checked structural transactions.
+**Historical post-v0.5.1 Tranche-11 real Windows regression baseline:** 946 / 946 in both accepted post-v0.5.1 Tranche-11 discovery forms with one expected non-Windows shell-behavior skip; layout/drag 23 / 23, designer/relocation 334 / 334, GUI components 64 / 64 and Tkinter 46 / 46; visual smoke and pre-commit passed; Tranche 11 is published at `7bc5192ccbd486483967351e016a066d3e94d9ce`.
 **Accepted Tranche 12 baseline:** 643 / 643 in both real-Windows discovery forms with one expected skip; preview 12 / 12, designer/relocation 56 / 56, GUI components 64 / 64, Tkinter 22 / 22, visuals and pre-commit passed; closure/push checkpoint `8d05ca8b059cef0ba386f324c215f2e80a9bfa83`
 **Accepted Tranche 13 baseline:** 655 / 655 in both real-Windows discovery forms with one expected skip; preview host 11 / 11, designer/relocation 67 / 67, GUI components 64 / 64, Tkinter 23 / 23, localization current, visuals and pre-commit passed; implementation `ddfb3ef2269acb33484cd6fe2f99af47fa40140f`, closure/push checkpoint `4b0968bfdf91ce040eeefd641b1e315244a325e6`
 **Accepted Tranche 14 baseline:** 668 / 668 in both real-Windows discovery forms with one expected skip; clipboard 12 / 12, designer/relocation 79 / 79, GUI components 64 / 64, Tkinter 24 / 24, localization current, visuals and pre-commit passed; implementation `450c12a`, closure/push checkpoint `f59a9a392bf64820f59787b9449d6b7ca9b3e634`
@@ -1069,7 +1069,11 @@ Dear PyGui and Tkinter remain thin pointer adapters. Both update the Inspector e
 
 Preparation passes 10 / 10 focused live-preview tests, 344 / 344 designer+relocation, 64 / 64 GUI components, 46 / 46 Tkinter under Xvfb and complete discovery at **956 / 956** display-less. Real-Windows acceptance must visibly confirm that dragging Width/Height/Spacing `<>` updates Preview continuously, normal/Shift/Ctrl sensitivity remains consistent, release creates one undo step, and returning to the start value does not leave a stale draft.
 
-Hierarchy insertion indicators, palette drag-to-preview, multi-selection/mixed-value Inspector state, snapping/guides and incremental renderer mutation remain later work.
+Palette drag-to-preview, multi-selection/mixed-value Inspector state, snapping/guides and incremental renderer mutation remain later work.
+
+### A37. Hierarchy insertion — post-v0.5.1 Tranche 13 reconstruction
+
+Add before/into/after planning over the current immutable snapshot. Same-parent reordering keeps the existing child relationship; cross-parent adjacency is conservative and requires a metadata-free slot. The presenter refuses active preview drafts and delegates one checked move/reparent operation; hover eligibility does not modify history or selection. Tkinter uses row-thirds with insertion lines and text; Dear PyGui provides explicit Before/After targets and retains row drop for Into. Native visual usability must be verified on both backends. Targets: 14 focused, 358 designer/relocation, 64 GUI, 47 Tkinter and 971 full discovery tests. This is a new implementation from the published T12 baseline, not recovery of earlier unpublished bytes. No Windows acceptance or publication claim is made. Next: palette drop semantics, native palette drag, multi-selection, then alignment.
 
 
 ---

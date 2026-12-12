@@ -21,7 +21,7 @@ from typing import Iterable, Sequence, TextIO
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DISCOVERY_TEST_COUNT = 956
+DISCOVERY_TEST_COUNT = 971
 
 
 @dataclass(frozen=True)
@@ -34,7 +34,7 @@ class ValidationCommand:
 
 
 def validation_commands(python_executable: str | Path) -> tuple[ValidationCommand, ...]:
-    """Return the ordered post-v0.5.1 Tranche-12 validation sequence."""
+    """Return the ordered post-v0.5.1 Tranche-13 reconstruction validation sequence."""
 
     python = str(python_executable)
     return (
@@ -97,6 +97,11 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
             expected_test_count=10,
         ),
         ValidationCommand(
+            "Post-v0.5.1 Tranche 13 reconstructed hierarchy insertion",
+            (python, "-m", "unittest", "tests.presentation.test_designer_hierarchy_insertion", "-v"),
+            expected_test_count=14,
+        ),
+        ValidationCommand(
             "Torrent detail-menu routing regression",
             (python, "-m", "unittest", "tests.presentation.test_structural_migration", "-v"),
             expected_test_count=6,
@@ -121,6 +126,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
                 "tests.presentation.test_designer_numeric_drag",
                 "tests.presentation.test_designer_layout_autonomy",
                 "tests.presentation.test_designer_hierarchy_drag",
+                "tests.presentation.test_designer_hierarchy_insertion",
                 "tests.presentation.test_designer_inspector_live_preview",
                 "tests.presentation.test_designer_clipboard",
                 "tests.presentation.test_designer_selection",
@@ -137,7 +143,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
                 "tests.packaging.test_tranche_validation",
                 "-v",
             ),
-            expected_test_count=344,
+            expected_test_count=358,
         ),
         ValidationCommand(
             "GUI component regression",
@@ -147,7 +153,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
         ValidationCommand(
             "Tkinter live backend regression",
             (python, "-m", "unittest", "tests.presentation.test_tkinter_backend", "-v"),
-            expected_test_count=46,
+            expected_test_count=47,
         ),
         ValidationCommand(
             "Localization extraction check",

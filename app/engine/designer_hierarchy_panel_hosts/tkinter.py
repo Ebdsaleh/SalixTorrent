@@ -41,6 +41,11 @@ class TkinterDesignerHierarchyPanelHost:
         if tree is None or not self._exists_widget(tree):
             raise RuntimeError("Tkinter hierarchy tree is unavailable")
 
+        # Any rebuilt tree retires presentation feedback; stable-ID press state
+        # is retained for the existing selection refresh on mouse-down.
+        if metadata.get("drag_indicator") is not None:
+            metadata["drag_indicator"].place_forget()
+            metadata["drag_feedback"].set("")
         metadata["suppress"] = True
         generation = int(metadata.get("population_generation", 0)) + 1
         metadata["population_generation"] = generation
@@ -103,7 +108,7 @@ class TkinterDesignerHierarchyPanelHost:
         on_toggle,
         on_reparent,
     ) -> DesignerHierarchyPanelBinding:
-        from tkinter import ttk
+        from tkinter import Frame, StringVar, ttk
 
         parent_widget = self.renderer.content_widget(parent)
         if parent_widget is None:
@@ -111,12 +116,15 @@ class TkinterDesignerHierarchyPanelHost:
 
         frame = ttk.LabelFrame(parent_widget, text=str(title or "Hierarchy"))
         frame.pack(fill="both", expand=True)
+        feedback = StringVar(master=frame, value="")
+        ttk.Label(frame, textvariable=feedback).pack(side="bottom", fill="x")
         tree = ttk.Treeview(frame, show="tree", selectmode="browse", height=self.height_rows)
         tree.pack(side="left", fill="both", expand=True)
         scrollbar = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
         scrollbar.pack(side="right", fill="y")
         tree.configure(yscrollcommand=scrollbar.set)
 
+        indicator = Frame(tree, background="#3079bd", height=2, takefocus=False)
         binding = DesignerHierarchyPanelBinding(
             panel=frame,
             rows={},
@@ -132,6 +140,8 @@ class TkinterDesignerHierarchyPanelHost:
                 "drag_source": "",
                 "drag_start": (0, 0),
                 "drag_active": False,
+                "drag_feedback": feedback,
+                "drag_indicator": indicator,
             },
         )
 
@@ -166,10 +176,35 @@ class TkinterDesignerHierarchyPanelHost:
                 self.renderer.root.after_idle(lambda value=node_id: on_toggle(value))
             return None
 
+        def clear_indicator():
+            indicator.place_forget()
+            feedback.set("")
+
+        def drop_target(event):
+            if not (0 <= event.x < tree.winfo_width() and 0 <= event.y < tree.winfo_height()):
+                return "", "into", ()
+            iid = str(tree.identify_row(event.y) or "")
+            target = str(binding.metadata.get("reverse", {}).get(iid, ""))
+            bounds = tree.bbox(iid) if target else ()
+            if not bounds:
+                return "", "into", ()
+            x, y, width, height = bounds
+            offset = event.y - y
+            position = "before" if offset * 3 < height else (
+                "after" if offset * 3 >= 2 * height else "into"
+            )
+            return target, position, bounds
+
+        def eligible(source, target, position):
+            validator = binding.metadata.get("can_drop")
+            return bool(target and source != target and
+                        (validator is None or validator(source, target, position)))
+
         def handle_drag_press(event):
             metadata = binding.metadata if isinstance(binding.metadata, dict) else {}
             iid = str(tree.identify_row(event.y) or "")
             source_id = str(metadata.get("reverse", {}).get(iid, ""))
+            clear_indicator()
             metadata["drag_source"] = source_id
             metadata["drag_start"] = (int(event.x), int(event.y))
             metadata["drag_active"] = False
@@ -182,6 +217,16 @@ class TkinterDesignerHierarchyPanelHost:
             start_x, start_y = metadata.get("drag_start", (event.x, event.y))
             if abs(int(event.x) - int(start_x)) + abs(int(event.y) - int(start_y)) >= 6:
                 metadata["drag_active"] = True
+            if metadata["drag_active"]:
+                clear_indicator()
+                target, position, bounds = drop_target(event)
+                if eligible(metadata["drag_source"], target, position):
+                    feedback.set(f"{position.title()} {target}")
+                    if position != "into":
+                        x, y, width, height = bounds
+                        indicator.place(x=x, y=y if position == "before" else y + height - 2,
+                                        width=width, height=2)
+                return "break"
             return None
 
         def handle_drag_release(event):
@@ -190,18 +235,26 @@ class TkinterDesignerHierarchyPanelHost:
             active = bool(metadata.get("drag_active"))
             metadata["drag_source"] = ""
             metadata["drag_active"] = False
+            clear_indicator()
             if not source_id or not active:
                 return None
-            target_iid = str(tree.identify_row(event.y) or "")
-            target_id = str(metadata.get("reverse", {}).get(target_iid, ""))
-            if target_id and target_id != source_id:
+            target_id, position, _bounds = drop_target(event)
+            if eligible(source_id, target_id, position):
                 # Defer until the native button-release dispatch unwinds; the
                 # presenter may rebuild the complete tree after the edit.
                 self.renderer.root.after_idle(
-                    lambda source=source_id, target=target_id: on_reparent(source, target)
+                    lambda source=source_id, target=target_id, where=position:
+                        on_reparent(source, target) if where == "into" else on_reparent(source, target, where)
                 )
-            return None
+            return "break"
 
+        def cancel_drag(_event=None):
+            binding.metadata["drag_source"] = ""
+            binding.metadata["drag_active"] = False
+            clear_indicator()
+
+        tree.bind("<Escape>", cancel_drag, add="+")
+        tree.bind("<FocusOut>", cancel_drag, add="+")
         tree.bind("<<TreeviewSelect>>", handle_select, add="+")
         tree.bind("<<TreeviewOpen>>", handle_toggle, add="+")
         tree.bind("<<TreeviewClose>>", handle_toggle, add="+")
@@ -210,6 +263,9 @@ class TkinterDesignerHierarchyPanelHost:
         tree.bind("<ButtonRelease-1>", handle_drag_release, add="+")
         self._populate(binding, rows)
         return binding
+
+    def set_drop_validator(self, binding, validator):
+        binding.metadata["can_drop"] = validator
 
     def update(
         self,

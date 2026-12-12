@@ -203,7 +203,7 @@ class FrameworkPackagingTests(unittest.TestCase):
                 )
                 from portable_framework.designer_project import DesignerProjectFile
                 from portable_framework.designer_hierarchy import DesignerHierarchyProjection
-                from portable_framework.designer_hierarchy_drag import plan_hierarchy_reparent
+                from portable_framework.designer_hierarchy_drag import plan_hierarchy_reparent, plan_hierarchy_drop
                 from portable_framework.designer_inspector import (
                     DesignerInspectorEditorKind,
                     DesignerPropertyInspector,
@@ -414,6 +414,13 @@ class FrameworkPackagingTests(unittest.TestCase):
                 assert portable_workspace.state.selected_id == inserted_id
                 assert preview_host.component(inserted_id).label == "Button"
                 assert portable_workspace.state.is_dirty is True
+                adjacent = plan_hierarchy_drop(
+                    designer_session.snapshot, inserted_id, designer_button.node_id, "before"
+                )
+                assert adjacent.parent_id == "portable-root"
+                assert adjacent.index == 0
+                assert portable_workspace.move_node(adjacent.node_id, adjacent.index) is True
+                assert portable_workspace.undo() is True
                 assert portable_workspace.undo() is True
                 assert portable_workspace.select_and_focus_node(designer_button.node_id) is True
                 selected_generation = preview_host.generation
