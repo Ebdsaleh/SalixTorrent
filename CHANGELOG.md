@@ -4,6 +4,12 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Ecosystem Extraction — Multi-selection presentation policy (post-v0.5.1 Tranche 15B1)
+
+- Expose all stable selection members while retaining the existing primary flag; presenter callbacks accept normalized selection intent.
+- Present primary Inspector values read-only during group selection; refuse single-target shell commands, hierarchy drag and resize without changing explicit workspace operations.
+- Add eight presentation-policy regressions; expected full discovery 1031. Native modifier routing, highlighting and Windows acceptance remain outstanding.
+
 ### Ecosystem Extraction — Multi-selection semantics (post-v0.5.1 Tranche 15A preparation)
 
 - Extend the existing selection model with ordered unique stable IDs and replace/add/toggle intent; the last member is primary, focus remains independent and existing single-selection calls replace the set.

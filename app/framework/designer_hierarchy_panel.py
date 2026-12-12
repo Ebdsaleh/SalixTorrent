@@ -21,6 +21,7 @@ from .designer_hierarchy_drag import plan_hierarchy_drop
 from .designer_structure import locate_designer_node
 from .designer_navigation import DesignerHierarchyReveal
 from .designer_workspace import DesignerWorkspace
+from .designer_selection import DesignerSelectionMode
 
 
 DesignerHierarchyPanelChangeHandler = Callable[[], object]
@@ -200,11 +201,11 @@ class DesignerHierarchyPanel:
         if self._on_change is not None:
             self._on_change()
 
-    def select(self, node_id: object) -> bool:
-        """Select/focus one currently visible row through the workspace owner."""
+    def select(self, node_id: object, *, mode: DesignerSelectionMode = "replace") -> bool:
+        """Apply selection intent to one visible row through the workspace owner."""
 
         row = self._visible_row(node_id)
-        changed = self._workspace.select_and_focus_node(row.node_id)
+        changed = self._workspace.select_node(row.node_id, focus=True, mode=mode)
         self.refresh()
         self._notify_change()
         return changed
@@ -222,7 +223,8 @@ class DesignerHierarchyPanel:
 
     def can_reparent(self, node_id: object, target_id: object, position: str = "into") -> bool:
         """Non-mutating semantic eligibility for optional native feedback."""
-        if self._workspace.state.closed or self._workspace.preview_host.has_preview_draft:
+        if (self._workspace.state.closed or self._workspace.preview_host.has_preview_draft
+                or len(self._workspace.state.selected_ids) > 1):
             return False
         try:
             plan = plan_hierarchy_drop(self._workspace.session.snapshot, node_id, target_id, position)
@@ -240,6 +242,8 @@ class DesignerHierarchyPanel:
         """
 
         try:
+            if len(self._workspace.state.selected_ids) > 1:
+                raise ValueError("select one component before moving hierarchy nodes")
             snapshot = self._workspace.session.snapshot
             if self._workspace.preview_host.has_preview_draft:
                 raise ValueError("finish the active preview draft before moving hierarchy nodes")

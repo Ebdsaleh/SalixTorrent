@@ -153,7 +153,7 @@ class DesignerPreviewResizeSurface:
         if self._workspace.closed:
             raise RuntimeError("designer workspace is closed")
         node_id = self._workspace.session.selected_node_id
-        if not node_id:
+        if not node_id or len(self._workspace.state.selected_ids) != 1:
             return None
 
         inspector = self._workspace.inspector_state()

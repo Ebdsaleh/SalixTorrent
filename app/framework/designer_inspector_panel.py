@@ -15,7 +15,7 @@ semantics.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import json
 from typing import Callable, Protocol, runtime_checkable
 
@@ -203,7 +203,17 @@ class DesignerInspectorPanel:
 
     @property
     def state(self) -> DesignerInspectorState:
-        return self._workspace.inspector_state()
+        state = self._workspace.inspector_state()
+        count = len(self._workspace.state.selected_ids)
+        if count <= 1:
+            return state
+        # Show the primary's actual values, never imply mixed or group editing.
+        return replace(
+            state,
+            type_label=f"{state.type_label} (primary of {count}; read-only)",
+            rows=tuple(replace(row, property=replace(row.property, editable=False))
+                       for row in state.rows),
+        )
 
     @property
     def rows(self) -> tuple[DesignerInspectorRow, ...]:
@@ -347,6 +357,8 @@ class DesignerInspectorPanel:
 
 
     def _reset_for_target(self, node_id: object) -> bool:
+        if len(self._workspace.state.selected_ids) > 1:
+            raise ValueError("select one component before resetting properties")
         state = self.state
         expected = _node_id(node_id)
         if not state.has_target or state.node_id != expected:
@@ -368,6 +380,8 @@ class DesignerInspectorPanel:
 
     def _scrub_base_for_target(self, node_id: object, property_key: object) -> float:
         row = self._current_row(property_key, expected_node_id=node_id)
+        if not row.can_edit:
+            raise ValueError(f"designer inspector property {row.key!r} is not editable")
         if row.is_set and isinstance(row.value, (int, float)) and not isinstance(row.value, bool):
             return float(row.value)
         # Width/height Defaults have meaningful rendered preview dimensions; use

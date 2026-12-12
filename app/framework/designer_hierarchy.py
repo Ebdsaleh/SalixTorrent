@@ -70,6 +70,12 @@ class DesignerHierarchyRow:
     expanded: bool
     selected: bool
     focused: bool
+    secondary_selected: bool = False
+
+    @property
+    def selection_member(self) -> bool:
+        """All selected members; legacy selected continues to identify the primary."""
+        return self.selected or self.secondary_selected
 
     @property
     def expandable(self) -> bool:
@@ -183,6 +189,7 @@ class DesignerHierarchyProjection:
                     expanded=expanded,
                     selected=node_id == state.selected_id,
                     focused=node_id == state.focused_id,
+                    secondary_selected=node_id in state.selected_ids and node_id != state.selected_id,
                 )
             )
             if expanded:

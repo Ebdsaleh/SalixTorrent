@@ -8,6 +8,19 @@ from app.framework.designer import DesignerIdentityMap, capture_component_tree
 from app.framework.designer_editing import DesignerEditSession
 from app.framework.designer_selection import DesignerSelectionModel, DesignerSelectionState
 from app.framework.designer_workspace import DesignerWorkspace
+from app.framework.designer_hierarchy_panel import DesignerHierarchyPanel
+from app.framework.designer_preview_selection import DesignerPreviewSelectionSurface
+from app.framework.designer_inspector_panel import DesignerInspectorPanel
+from app.framework.designer_preview_resize import DesignerPreviewResizeSurface
+from app.framework.designer_shell import (
+    DesignerShellCommands, DESIGNER_COPY_COMMAND, DESIGNER_PASTE_COMMAND,
+    DESIGNER_DUPLICATE_COMMAND, DESIGNER_REMOVE_COMMAND, DESIGNER_MOVE_UP_COMMAND,
+    DESIGNER_MOVE_DOWN_COMMAND, DESIGNER_UNDO_COMMAND, DESIGNER_REVEAL_SELECTION_COMMAND,
+)
+from tests.presentation.test_designer_hierarchy_panel import FakeHierarchyPanelHost
+from tests.presentation.test_designer_preview_selection import FakePreviewSelectionHost
+from tests.presentation.test_designer_inspector_panel import FakeInspectorPanelHost
+from tests.presentation.test_designer_preview_resize import RecordingResizeHost
 
 
 def snapshot():
@@ -165,6 +178,131 @@ class DesignerMultiSelectionTests(unittest.TestCase):
         workspace.close()
         with self.assertRaises(RuntimeError):
             workspace.select_node("a", mode="toggle")
+
+
+class DesignerMultiSelectionPresentationTests(unittest.TestCase):
+    def setUp(self):
+        self.workspace = DesignerWorkspace.create(snapshot())
+        self.addCleanup(self.workspace.close)
+        self.workspace.select_node("a", focus=True)
+
+    def add_b(self):
+        self.workspace.select_node("b", mode="add", focus=True)
+
+    def test_hierarchy_membership_and_primary_remain_distinct(self):
+        self.add_b()
+        self.workspace.expand_hierarchy_node("inner")
+        rows = self.workspace.state.hierarchy_rows
+        self.assertEqual(("a", "b"), tuple(r.node_id for r in rows if r.selection_member))
+        self.assertEqual(("b",), tuple(r.node_id for r in rows if r.selected))
+        self.workspace.collapse_hierarchy_node("inner")
+        self.assertEqual(("a", "b"), self.workspace.state.selected_ids)
+        self.assertEqual(("a",), tuple(r.node_id for r in self.workspace.state.hierarchy_rows
+                                      if r.selection_member))
+
+    def test_preview_membership_and_primary_remain_distinct(self):
+        self.add_b()
+        surface = DesignerPreviewSelectionSurface(self.workspace, FakePreviewSelectionHost())
+        self.assertEqual(("a", "b"), tuple(t.node_id for t in surface.targets if t.selection_member))
+        self.assertEqual(("b",), tuple(t.node_id for t in surface.targets if t.selected))
+        self.assertEqual(("b",), tuple(t.node_id for t in surface.targets if t.focused))
+
+    def test_hierarchy_callback_modes_preserve_legacy_replace(self):
+        self.workspace.expand_hierarchy_node("inner")
+        host = FakeHierarchyPanelHost()
+        panel = DesignerHierarchyPanel(self.workspace, host)
+        panel.build(parent="hierarchy")
+        self.addCleanup(panel.dispose)
+        before = self.workspace.state
+        host.on_select("b", mode="add")
+        self.assertEqual(("a", "b"), self.workspace.state.selected_ids)
+        host.on_select("b", mode="toggle")
+        self.assertEqual(("a",), self.workspace.state.selected_ids)
+        host.on_select("b")
+        self.assertEqual(("b",), self.workspace.state.selected_ids)
+        self.assertEqual(before.preview_generation, self.workspace.state.preview_generation)
+        self.assertEqual(before.can_undo, self.workspace.state.can_undo)
+
+    def test_preview_callback_modes_reveal_clicked_target(self):
+        host = FakePreviewSelectionHost()
+        surface = DesignerPreviewSelectionSurface(self.workspace, host)
+        surface.build(parent="preview")
+        self.addCleanup(surface.dispose)
+        host.on_select("b", mode="add")
+        self.workspace.collapse_hierarchy_node("inner")
+        host.on_select("b", mode="toggle")
+        self.assertEqual(("a",), self.workspace.state.selected_ids)
+        self.assertEqual("b", self.workspace.state.focused_id)
+        self.assertIn("inner", self.workspace.state.expanded_ids)
+        host.on_select("c")
+        self.assertEqual(("c",), self.workspace.state.selected_ids)
+
+    def test_group_commands_disabled_and_revalidated_on_dispatch(self):
+        shell = DesignerShellCommands(self.workspace)
+        shell.dispatch(DESIGNER_COPY_COMMAND)
+        self.workspace.set_selected_property("label", "Changed")
+        self.add_b()
+        before = self.workspace.session.snapshot
+        for key in (DESIGNER_COPY_COMMAND, DESIGNER_PASTE_COMMAND, DESIGNER_DUPLICATE_COMMAND,
+                    DESIGNER_REMOVE_COMMAND, DESIGNER_MOVE_UP_COMMAND, DESIGNER_MOVE_DOWN_COMMAND):
+            self.assertFalse(shell.command(key).enabled)
+            with self.assertRaises(RuntimeError):
+                shell.dispatch(key)
+        self.assertIs(before, self.workspace.session.snapshot)
+        self.assertTrue(shell.command(DESIGNER_UNDO_COMMAND).enabled)
+        self.assertTrue(shell.command(DESIGNER_REVEAL_SELECTION_COMMAND).enabled)
+        self.workspace.select_node("b")
+        self.assertTrue(shell.command(DESIGNER_COPY_COMMAND).enabled)
+
+    def test_inspector_primary_read_only_and_stale_callbacks_refused(self):
+        host = FakeInspectorPanelHost()
+        panel = DesignerInspectorPanel(self.workspace, host)
+        panel.build(parent="inspector")
+        self.addCleanup(panel.dispose)
+        self.add_b()
+        panel.refresh()
+        self.assertEqual("b", panel.state.node_id)
+        self.assertIn("primary of 2; read-only", panel.state.type_label)
+        self.assertEqual("B", panel.state.row("label").value)
+        self.assertEqual(0, panel.state.editable_count)
+        self.assertEqual(0, panel.state.clearable_count)
+        before = self.workspace.session.snapshot
+        for callback, args in ((host.on_set, ("b", "label", "Wrong")),
+                               (host.on_clear, ("b", "layout.width")),
+                               (host.on_reset, ("b",)),
+                               (host.on_scrub_base, ("b", "layout.width")),
+                               (host.on_scrub_preview, ("b", "layout.width", 300))):
+            with self.assertRaises(ValueError):
+                callback(*args)
+        self.assertIs(before, self.workspace.session.snapshot)
+        self.assertFalse(self.workspace.preview_host.has_preview_draft)
+        self.workspace.select_node("b")
+        panel.refresh()
+        self.assertTrue(panel.state.row("label").can_edit)
+
+    def test_hierarchy_drag_refused_for_multiple_members(self):
+        host = FakeHierarchyPanelHost()
+        panel = DesignerHierarchyPanel(self.workspace, host)
+        self.add_b()
+        before = self.workspace.session.snapshot
+        self.assertFalse(panel.can_reparent("a", "inner"))
+        with self.assertRaises(ValueError):
+            panel.reparent("a", "inner")
+        self.assertIs(before, self.workspace.session.snapshot)
+        self.workspace.select_node("a")
+        self.assertTrue(panel.can_reparent("a", "inner"))
+
+    def test_resize_disabled_and_stale_release_refused_for_group(self):
+        surface = DesignerPreviewResizeSurface(self.workspace, RecordingResizeHost())
+        self.assertIsNotNone(surface.target)
+        self.add_b()
+        self.assertIsNone(surface.target)
+        before = self.workspace.session.snapshot
+        with self.assertRaises(RuntimeError):
+            surface.resize("b", 300, 100)
+        self.assertIs(before, self.workspace.session.snapshot)
+        self.workspace.select_node("b")
+        self.assertEqual("b", surface.target.node_id)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 # SalixTorrent Development Roadmap
 
 **Current application version string:** `0.5.1`
-**Roadmap status:** v0.5.1 remains released/tagged; post-v0.5.1 Tranche 12 is published on `dev` at `d442a18c723cf13fc616880a4e025c3ae9f32f40`; Tranche 13 and 14A reconstructions and Tranche 14B1 preparation remain pending Windows acceptance.
-**Current implementation checkpoint:** post-v0.5.1 Tranche 14B1 adds shared palette gesture routing and Tkinter native drag over T14AR. Dear PyGui wiring remains next.
+**Roadmap status:** v0.5.1 remains released/tagged. T13R, T14AR, T14B1, T14B2 and T15A are published on `dev` as separately verified implementation commits after the T12 baseline. Native Windows acceptance is outstanding for these checkpoints.
+**Current implementation checkpoint:** post-v0.5.1 Tranche 15B1 projects multi-selection membership and establishes conservative presentation command/inspector policy. Native modifier and highlight adapters remain next.
 **Historical post-v0.5.1 Tranche-11 real Windows regression baseline:** 946 / 946 in both accepted post-v0.5.1 Tranche-11 discovery forms with one expected non-Windows shell-behavior skip; layout/drag 23 / 23, designer/relocation 334 / 334, GUI components 64 / 64 and Tkinter 46 / 46; visual smoke and pre-commit passed; Tranche 11 is published at `7bc5192ccbd486483967351e016a066d3e94d9ce`.
 **Accepted Tranche 12 baseline:** 643 / 643 in both real-Windows discovery forms with one expected skip; preview 12 / 12, designer/relocation 56 / 56, GUI components 64 / 64, Tkinter 22 / 22, visuals and pre-commit passed; closure/push checkpoint `8d05ca8b059cef0ba386f324c215f2e80a9bfa83`
 **Accepted Tranche 13 baseline:** 655 / 655 in both real-Windows discovery forms with one expected skip; preview host 11 / 11, designer/relocation 67 / 67, GUI components 64 / 64, Tkinter 23 / 23, localization current, visuals and pre-commit passed; implementation `ddfb3ef2269acb33484cd6fe2f99af47fa40140f`, closure/push checkpoint `4b0968bfdf91ce040eeefd641b1e315244a325e6`
@@ -1314,3 +1314,8 @@ Dedicated Drag buttons preserve the ordinary palette click path. The Dear PyGui 
 ### Ordered stable-ID multi-selection — post-v0.5.1 Tranche 15A preparation
 
 Extend the session-owned selection model without changing project persistence or history. Replace/add/toggle intent updates one ordered unique tuple; the final member is primary and focus is independent. Accepted edits and history operations retain surviving members, using only the former primary ancestor fallback if none survive. Existing single-target commands, inspector and native projections remain primary-only. Twelve semantic regressions bring the expected designer/relocation gate to 409 and full discovery to 1023, with GUI 64 and Tkinter 48 unchanged. Next: native modifier routing, all-member hierarchy/preview visuals and explicit command/inspector treatment of multi-selection. Alignment remains a subsequent bounded change. Native acceptance remains deferred, not waived.
+
+
+### Multi-selection presentation policy — post-v0.5.1 Tranche 15B1
+
+Hierarchy rows and preview targets retain the legacy primary-only selected flag and expose selection_member for all selected stable IDs. Presenter callbacks accept replace/add/toggle intent and preview selection reveals the clicked node even when it is toggled off. The Inspector displays actual primary values as explicitly read-only for multiple members; copy, paste, duplicate, move, remove, hierarchy drag and preview resize are disabled or rejected at the presentation boundary. Undo/Redo, navigation and explicit placement retain existing semantics. Programmatic workspace operations remain unchanged. This is not mixed-value editing or native modifier/highlight integration. Eight additional regressions raise multi-selection focus to 20, designer/relocation to 417 and discovery to 1031. Native acceptance remains outstanding.

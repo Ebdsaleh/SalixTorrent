@@ -20,6 +20,7 @@ from typing import Callable, Protocol, runtime_checkable
 
 from .components.base import Component
 from .designer_workspace import DesignerWorkspace
+from .designer_selection import DesignerSelectionMode
 
 
 DesignerPreviewSelectionChangeHandler = Callable[[str], object]
@@ -34,6 +35,12 @@ class DesignerPreviewSelectionTarget:
     depth: int
     selected: bool
     focused: bool
+    secondary_selected: bool = False
+
+    @property
+    def selection_member(self) -> bool:
+        """All selected members; legacy selected continues to identify the primary."""
+        return self.selected or self.secondary_selected
 
 
 @dataclass
@@ -137,6 +144,7 @@ class DesignerPreviewSelectionSurface:
         preview = self._workspace.preview_host.preview
         selected = self._workspace.session.selected_node_id
         focused = self._workspace.session.focused_node_id
+        members = self._workspace.session.selected_node_ids
         targets: list[DesignerPreviewSelectionTarget] = []
 
         def visit(node, depth: int) -> None:
@@ -148,6 +156,7 @@ class DesignerPreviewSelectionSurface:
                     depth=depth,
                     selected=node.node_id == selected,
                     focused=node.node_id == focused,
+                    secondary_selected=node.node_id in members and node.node_id != selected,
                 )
             )
             for child in node.children:
@@ -220,12 +229,12 @@ class DesignerPreviewSelectionSurface:
                 return target
         raise KeyError(f"designer preview-selection node not found: {resolved}")
 
-    def select(self, node_id: object) -> bool:
-        """Select/focus one current preview target and reveal it in hierarchy."""
+    def select(self, node_id: object, *, mode: DesignerSelectionMode = "replace") -> bool:
+        """Apply selection intent to one current target and reveal it in hierarchy."""
 
         target = self._target(node_id)
-        changed = self._workspace.select_and_focus_node(target.node_id)
-        self._workspace.reveal_selected_in_hierarchy()
+        changed = self._workspace.select_node(target.node_id, focus=True, mode=mode)
+        self._workspace.preview_host.reveal_hierarchy_node(target.node_id)
         self.refresh()
         if self._on_change is not None:
             self._on_change(target.node_id)

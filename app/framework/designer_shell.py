@@ -175,7 +175,8 @@ class DesignerShellCommands:
         state = workspace.state
         session = workspace.session
         active = not state.closed
-        selected_location = session.selected_location() if active else None
+        single_target = active and len(state.selected_ids) == 1
+        selected_location = session.selected_location() if single_target else None
         structural_parent = None
         if active and selected_location is not None and selected_location.parent_id is not None:
             structural_parent = session.node(selected_location.parent_id)
@@ -232,12 +233,12 @@ class DesignerShellCommands:
                     CommandSpec(
                         DESIGNER_COPY_COMMAND,
                         "Copy",
-                        enabled=bool(active and state.has_selection),
+                        enabled=single_target,
                     ),
                     CommandSpec(
                         DESIGNER_PASTE_COMMAND,
                         "Paste",
-                        enabled=bool(active and state.has_selection and state.has_clipboard),
+                        enabled=bool(single_target and state.has_clipboard),
                     ),
                     CommandSpec(
                         DESIGNER_DUPLICATE_COMMAND,
