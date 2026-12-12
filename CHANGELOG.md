@@ -4,6 +4,13 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Ecosystem Extraction — Multi-selection semantics (post-v0.5.1 Tranche 15A preparation)
+
+- Extend the existing selection model with ordered unique stable IDs and replace/add/toggle intent; the last member is primary, focus remains independent and existing single-selection calls replace the set.
+- Retain surviving members after accepted edits, undo and redo. If all members disappear, fall back once to the old primary's nearest surviving ancestor; never resurrect deleted selections through history.
+- Expose membership through the edit session and workspace state, preserving primary-only inspector/commands and existing native projections until the next presentation checkpoint. No document or schema change.
+- Add 12 semantic regressions and extend copied/renamed framework coverage; expected discovery 1023. Native multi-selection UI and formal acceptance remain outstanding.
+
 ### Ecosystem Extraction — Dear PyGui palette drag (post-v0.5.1 Tranche 14B2 preparation)
 
 - Add dedicated Dear PyGui Drag buttons without replacing ordinary palette activation. Route deepest stable-ID target by clipped viewport bounds and verified native ancestry, with disposable eligible-target outline and checked final insertion.

@@ -45,7 +45,7 @@ from .designer_navigation import (
     DesignerHierarchyReveal,
     DesignerNavigationDirection,
 )
-from .designer_selection import DesignerSelectionModel, DesignerSelectionState
+from .designer_selection import DesignerSelectionMode, DesignerSelectionModel, DesignerSelectionState
 from .designer_structure import (
     DesignerNodeLocation,
     InsertDesignerChild,
@@ -568,6 +568,10 @@ class DesignerEditSession:
         return self._selection.selected_id
 
     @property
+    def selected_node_ids(self) -> tuple[str, ...]:
+        return self._selection.selected_ids
+
+    @property
     def focused_node_id(self) -> str:
         return self._selection.focused_id
 
@@ -606,8 +610,11 @@ class DesignerEditSession:
     def mark_clean(self) -> None:
         self._clean = self._snapshot
 
-    def select_node(self, node_id: object, *, focus: bool = False) -> bool:
-        return self._selection.select(self._snapshot, node_id, focus=focus)
+    def select_node(
+        self, node_id: object, *, focus: bool = False,
+        mode: DesignerSelectionMode = "replace",
+    ) -> bool:
+        return self._selection.select(self._snapshot, node_id, focus=focus, mode=mode)
 
     def focus_node(self, node_id: object, *, select: bool = False) -> bool:
         return self._selection.focus(self._snapshot, node_id, select=select)

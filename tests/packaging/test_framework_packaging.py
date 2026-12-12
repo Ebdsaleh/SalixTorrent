@@ -304,6 +304,10 @@ class FrameworkPackagingTests(unittest.TestCase):
                     focused=designer_button.node_id,
                 )
                 assert portable_selection.selected_node(designer_session.snapshot).node_id == designer_button.node_id
+                assert portable_selection.select(designer_session.snapshot, "portable-root", mode="add")
+                assert portable_selection.selected_ids == (designer_button.node_id, "portable-root")
+                assert portable_selection.select(designer_session.snapshot, "portable-root", mode="toggle")
+                assert portable_selection.selected_id == designer_button.node_id
                 portable_nav = DesignerHierarchyNavigator(designer_session.snapshot)
                 assert portable_nav.parent_id(designer_button.node_id) == "portable-root"
                 assert portable_nav.target(

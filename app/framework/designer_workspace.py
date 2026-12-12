@@ -21,6 +21,7 @@ import os
 from pathlib import Path
 from typing import Mapping
 
+from .designer_selection import DesignerSelectionMode
 from .components.renderer import ComponentRenderer
 from .designer import DesignerNode, DesignerSnapshot
 from .designer_clipboard import DesignerClipboardPayload
@@ -57,6 +58,7 @@ class DesignerWorkspaceState:
     preview_generation: int
     preview_available: bool
     preview_rendered: bool
+    selected_ids: tuple[str, ...] = ()
 
     @property
     def has_selection(self) -> bool:
@@ -97,6 +99,7 @@ class DesignerWorkspaceState:
             "clipboard": {"has_payload": self.has_clipboard},
             "selection": {
                 "selected_id": self.selected_id,
+                "selected_ids": list(self.selected_ids),
                 "focused_id": self.focused_id,
             },
             "hierarchy": {
@@ -253,6 +256,7 @@ class DesignerWorkspace:
             redo_label=session.redo_label,
             has_clipboard=session.has_clipboard,
             selected_id=session.selected_node_id,
+            selected_ids=session.selected_node_ids,
             focused_id=session.focused_node_id,
             expanded_ids=session.hierarchy_expanded_ids,
             hierarchy_rows=session.hierarchy_rows(),
@@ -276,9 +280,12 @@ class DesignerWorkspace:
         return self._project.save_as(path)
 
     # Stable selection / hierarchy / inspector ------------------------------
-    def select_node(self, node_id: object, *, focus: bool = False) -> bool:
+    def select_node(
+        self, node_id: object, *, focus: bool = False,
+        mode: DesignerSelectionMode = "replace",
+    ) -> bool:
         self._require_open()
-        return self._preview.select_node(node_id, focus=focus)
+        return self._preview.select_node(node_id, focus=focus, mode=mode)
 
     def focus_node(self, node_id: object, *, select: bool = False) -> bool:
         self._require_open()

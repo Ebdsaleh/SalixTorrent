@@ -24,6 +24,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from .designer_selection import DesignerSelectionMode
 from .components.base import Component
 from .components.renderer import ComponentRenderer
 from .designer import DesignerNode, DesignerSnapshot
@@ -214,9 +215,12 @@ class DesignerPreviewHost:
         except KeyError:
             return None
 
-    def select_node(self, node_id: object, *, focus: bool = False) -> bool:
+    def select_node(
+        self, node_id: object, *, focus: bool = False,
+        mode: DesignerSelectionMode = "replace",
+    ) -> bool:
         self._require_open()
-        return self.session.select_node(node_id, focus=focus)
+        return self.session.select_node(node_id, focus=focus, mode=mode)
 
     def focus_node(self, node_id: object, *, select: bool = False) -> bool:
         self._require_open()

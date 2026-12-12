@@ -21,7 +21,7 @@ from typing import Iterable, Sequence, TextIO
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DISCOVERY_TEST_COUNT = 1011
+DISCOVERY_TEST_COUNT = 1023
 
 
 @dataclass(frozen=True)
@@ -34,7 +34,7 @@ class ValidationCommand:
 
 
 def validation_commands(python_executable: str | Path) -> tuple[ValidationCommand, ...]:
-    """Return the ordered post-v0.5.1 Tranche-14B2 validation sequence."""
+    """Return the ordered post-v0.5.1 Tranche-15A validation sequence."""
 
     python = str(python_executable)
     return (
@@ -117,6 +117,11 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
             expected_test_count=14,
         ),
         ValidationCommand(
+            "Post-v0.5.1 Tranche 15A semantic multi-selection",
+            (python, "-m", "unittest", "tests.presentation.test_designer_multi_selection", "-v"),
+            expected_test_count=12,
+        ),
+        ValidationCommand(
             "Torrent detail-menu routing regression",
             (python, "-m", "unittest", "tests.presentation.test_structural_migration", "-v"),
             expected_test_count=6,
@@ -148,6 +153,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
                 "tests.presentation.test_designer_inspector_live_preview",
                 "tests.presentation.test_designer_clipboard",
                 "tests.presentation.test_designer_selection",
+                "tests.presentation.test_designer_multi_selection",
                 "tests.presentation.test_designer_project",
                 "tests.presentation.test_designer_navigation",
                 "tests.presentation.test_designer_hierarchy",
@@ -161,7 +167,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
                 "tests.packaging.test_tranche_validation",
                 "-v",
             ),
-            expected_test_count=397,
+            expected_test_count=409,
         ),
         ValidationCommand(
             "GUI component regression",
