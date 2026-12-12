@@ -33,6 +33,7 @@ class TrancheValidationScriptTests(unittest.TestCase):
         self.assertIn("tests.presentation.test_designer_component_placement", self.runner_source)
         self.assertIn("tests.presentation.test_designer_palette_preview_drop", self.runner_source)
         self.assertIn("tests.presentation.test_designer_palette_drag", self.runner_source)
+        self.assertIn("tests.presentation.test_designer_dpg_palette_drag", self.runner_source)
         self.assertIn("tests.presentation.test_designer_shell_shortcuts", self.runner_source)
         self.assertIn("tests.presentation.test_designer_preview_sizing", self.runner_source)
         self.assertIn("tests.presentation.test_designer_preview_resize", self.runner_source)
@@ -62,7 +63,7 @@ class TrancheValidationScriptTests(unittest.TestCase):
         self.assertIn('"compileall", "-q", "app", "tests", "examples"', self.runner_source)
         self.assertIn('("git", "rev-parse", "origin/dev")', self.runner_source)
         self.assertIn('("git", "diff", "--check")', self.runner_source)
-        self.assertIn("DISCOVERY_TEST_COUNT = 997", self.runner_source)
+        self.assertIn("DISCOVERY_TEST_COUNT = 1011", self.runner_source)
         self.assertIn("TRANCHE VALIDATION PASSED", self.runner_source)
         self.assertIn("TRANCHE VALIDATION FAILED", self.runner_source)
 

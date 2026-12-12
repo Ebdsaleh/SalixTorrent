@@ -17,6 +17,7 @@ class DearPyGuiDesignerPreviewPointerArbiter:
 
     _handle_bounds: tuple[float, float, float, float] | None = None
     _resize_node_id: str | None = None
+    _palette_drag: bool = False
 
     def set_resize_handle_bounds(
         self,
@@ -31,6 +32,19 @@ class DearPyGuiDesignerPreviewPointerArbiter:
     @property
     def resizing(self) -> bool:
         return self._resize_node_id is not None
+
+    @property
+    def palette_dragging(self) -> bool:
+        return self._palette_drag
+
+    def begin_palette_drag(self) -> bool:
+        if self.resizing or self._palette_drag:
+            return False
+        self._palette_drag = True
+        return True
+
+    def end_palette_drag(self) -> None:
+        self._palette_drag = False
 
     def begin_resize(self, node_id: str) -> None:
         resolved = str(node_id or "").strip()
@@ -49,7 +63,7 @@ class DearPyGuiDesignerPreviewPointerArbiter:
         return left <= float(x) <= right and top <= float(y) <= bottom
 
     def blocks_selection(self, x: float, y: float) -> bool:
-        return self.resizing or self.contains_resize_handle(x, y)
+        return self.palette_dragging or self.resizing or self.contains_resize_handle(x, y)
 
 
 __all__ = ["DearPyGuiDesignerPreviewPointerArbiter"]

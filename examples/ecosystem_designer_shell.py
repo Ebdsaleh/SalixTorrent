@@ -222,11 +222,11 @@ def _run(backend_name: str, *, smoke_seconds: float = 0.0) -> int:
             DearPyGuiDesignerShellShortcutHost,
         )
 
-        palette_host = DearPyGuiDesignerComponentPaletteHost(height=150)
+        preview_pointer_arbiter = DearPyGuiDesignerPreviewPointerArbiter()
+        palette_host = DearPyGuiDesignerComponentPaletteHost(height=150, pointer_arbiter=preview_pointer_arbiter)
         placement_host = DearPyGuiDesignerComponentPlacementHost(height=195)
         hierarchy_host = DearPyGuiDesignerHierarchyPanelHost(height=120)
         inspector_host = DearPyGuiDesignerInspectorPanelHost(height=500)
-        preview_pointer_arbiter = DearPyGuiDesignerPreviewPointerArbiter()
         preview_selection_host = DearPyGuiDesignerPreviewSelectionHost(
             pointer_arbiter=preview_pointer_arbiter
         )
@@ -433,7 +433,7 @@ def _run(backend_name: str, *, smoke_seconds: float = 0.0) -> int:
     preview_resize.build(parent=preview_parent.require_item())
     holder["preview_resize"] = preview_resize
 
-    if backend_name == "tkinter":
+    if backend_name in ("dearpygui", "tkinter"):
         from app.engine.designer_palette_preview_drag import PalettePreviewDrag
 
         def on_drop_insert(node_id):

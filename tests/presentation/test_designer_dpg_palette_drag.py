@@ -1,0 +1,281 @@
+"""Simulated Dear PyGui palette event and exact clipped-target regressions."""
+import unittest
+from dataclasses import replace
+
+from app.engine.designer_component_palette_hosts.dearpygui import DearPyGuiDesignerComponentPaletteHost
+from app.engine.designer_dpg_drop_geometry import clipped_rect
+from app.engine.designer_palette_preview_drag import PalettePreviewDrag
+from app.engine.designer_preview_pointer_arbiter import DearPyGuiDesignerPreviewPointerArbiter
+from app.engine.designer_preview_resize_hosts.dearpygui import DearPyGuiDesignerPreviewResizeHost
+from app.engine.designer_preview_selection_hosts.dearpygui import DearPyGuiDesignerPreviewSelectionHost
+from app.framework.components import Button, ControlColumn
+from app.framework.designer import DesignerIdentityMap, capture_component_tree
+from app.framework.designer_component_palette import DesignerComponentPalette
+from app.framework.designer_component_placement import DesignerComponentPlacementSurface
+from app.framework.designer_preview_resize import DesignerPreviewResizeTarget
+from app.framework.designer_preview_selection import DesignerPreviewSelectionTarget
+from app.framework.designer_workspace import DesignerWorkspace
+from tests.presentation.test_designer_component_placement import FakePlacementHost
+from tests.presentation.test_designer_preview_resize import _FakeDearPyGui, _NativePreviewComponent
+
+
+class SimulatedDPG(_FakeDearPyGui):
+    mvKey_Escape = 9
+
+    def __init__(self):
+        super().__init__()
+        self.parents, self.buttons = {}, {}
+        self.hidden, self.invisible = set(), set()
+        self.clicks, self.escapes = [], []
+
+    def item(self, parent=None, **kwargs):
+        item = self._id()
+        self.parents[item] = parent
+        return item
+
+    add_child_window = add_group = add_collapsing_header = add_separator = item
+
+    def add_text(self, text, parent):
+        return self.item(parent)
+
+    def add_button(self, parent, **kwargs):
+        item = self.item(parent)
+        self.buttons[item] = kwargs
+        return item
+
+    def get_item_parent(self, item):
+        return self.parents.get(item)
+
+    def is_item_shown(self, item):
+        return item not in self.hidden
+
+    def is_item_visible(self, item):
+        return item not in self.invisible
+
+    def delete_item(self, item, children_only=False):
+        for child, parent in tuple(self.parents.items()):
+            if parent == item:
+                self.delete_item(child)
+        if not children_only:
+            self.parents.pop(item, None)
+            self.buttons.pop(item, None)
+            self.rects.pop(item, None)
+            super().delete_item(item)
+
+    def add_mouse_click_handler(self, *, callback, **kwargs):
+        self.clicks.append(callback)
+        return self.item(kwargs.get("parent"))
+
+    def add_key_press_handler(self, *, callback, **kwargs):
+        self.escapes.append(callback)
+        return self.item(kwargs.get("parent"))
+
+
+class DPGPaletteDragTests(unittest.TestCase):
+    def setUp(self):
+        self.dpg = dpg = SimulatedDPG()
+        self.arbiter = DearPyGuiDesignerPreviewPointerArbiter()
+        self.host = DearPyGuiDesignerComponentPaletteHost(pointer_arbiter=self.arbiter)
+        self.selection = DearPyGuiDesignerPreviewSelectionHost(pointer_arbiter=self.arbiter)
+        self.resize = DearPyGuiDesignerPreviewResizeHost(pointer_arbiter=self.arbiter)
+        for host in (self.host, self.selection, self.resize):
+            host._dpg = lambda: dpg
+        leaf = Button("Run")
+        root = ControlColumn((leaf,))
+        ids = DesignerIdentityMap(prefix="dpg")
+        ids.bind(root, "root")
+        ids.bind(leaf, "leaf")
+        self.workspace = DesignerWorkspace.create(capture_component_tree(root, identities=ids))
+        self.addCleanup(self.workspace.close)
+        self.requests, self.inserts, self.errors, self.selected, self.resized = [], [], [], [], []
+        self.palette = DesignerComponentPalette(self.workspace, self.host, on_request=self.requests.append,
+                                               component_keys=("control.label",))
+        self.placement = DesignerComponentPlacementSurface(self.workspace, FakePlacementHost())
+        self.binding = self.palette.build(parent=dpg.item())
+        self.mount = dpg.item()
+        self.root_item = dpg.item(self.mount)
+        self.leaf_item = dpg.item(self.root_item)
+        dpg.rects.update({self.mount: ((100, 0), (200, 100)), self.root_item: ((100, 0), (220, 120)),
+                          self.leaf_item: ((160, 20), (220, 50)), self.binding.panel: ((0, 0), (90, 100))})
+        self.targets = (DesignerPreviewSelectionTarget("root", _NativePreviewComponent(self.root_item), 0, False, False),
+                        DesignerPreviewSelectionTarget("leaf", _NativePreviewComponent(self.leaf_item), 1, True, True))
+        self.preview = self.selection.build(self.targets, parent=self.mount, on_select=self.selected.append)
+        self.resize_binding = self.resize.build(DesignerPreviewResizeTarget("leaf", _NativePreviewComponent(self.leaf_item), 60, 30, True, True), parent=self.mount,
+                                                on_resize=lambda *args: self.resized.append(args) or True)
+        self.drag = PalettePreviewDrag(self.palette, self.placement,
+                                       hit_test=lambda x,y: self.selection.drop_target(self.preview, x,y),
+                                       highlight=lambda node: self.selection.highlight_drop(self.preview, node),
+                                       on_insert=self.inserts.append, on_error=self.errors.append)
+        self.host.enable_drag(self.binding, self.drag)
+        self.handle = next(iter(self.binding.metadata["drag_items"]))
+        dpg.rects[self.handle] = ((5, 5), (48, 25))
+        self.addCleanup(self.palette.dispose)
+
+    def press(self):
+        self.dpg.mouse = (10, 10)
+        self.dpg.hovered = {self.handle}
+        self.dpg.clicks[-1]()
+
+    def move(self, x=125, y=40):
+        self.dpg.mouse = (x, y)
+        for callback in self.dpg.mouse_move:
+            callback()
+
+    def release(self):
+        for callback in self.dpg.mouse_release:
+            callback()
+
+    def test_clipped_exact_deepest_target(self):
+        self.assertEqual("leaf", self.selection.drop_target(self.preview, 190, 30))
+        self.assertIsNone(self.selection.drop_target(self.preview, 205, 30))
+        self.assertEqual("root", self.selection.drop_target(self.preview, 125, 40))
+        self.assertEqual((160, 20, 200, 50), clipped_rect(self.dpg, self.leaf_item, self.mount))
+
+    def test_hidden_and_foreign_target_not_hit(self):
+        self.dpg.hidden.add(self.root_item)
+        self.assertIsNone(self.selection.drop_target(self.preview, 190, 30))
+        self.dpg.hidden.clear()
+        self.dpg.parents[self.root_item] = self.dpg.item()
+        self.assertIsNone(self.selection.drop_target(self.preview, 190, 30))
+
+    def test_drag_insertion_feedback_and_one_commit(self):
+        self.press()
+        self.move()
+        draw = self.preview.metadata["drop_draw"]
+        self.assertEqual(((100, 0), (200, 100)), self.dpg.drawn[draw])
+        self.assertEqual(0, self.workspace.session.undo_depth)
+        self.release()
+        self.release()
+        self.assertEqual(1, self.workspace.session.undo_depth)
+        self.assertEqual(1, len(self.inserts))
+        self.assertEqual([], self.requests)
+        self.assertEqual([], self.errors)
+        self.assertFalse(self.arbiter.palette_dragging)
+        self.assertNotIn(draw, self.dpg.drawn)
+        self.workspace.undo()
+        self.workspace.redo()
+        self.assertEqual(1, self.workspace.session.undo_depth)
+
+    def test_leaf_rejected_without_ancestor_fallback(self):
+        self.press()
+        self.move()
+        self.move(190, 30)
+        self.assertIsNone(self.preview.metadata.get("drop_draw"))
+        self.release()
+        self.assertEqual([], self.inserts)
+        self.assertFalse(self.placement.state.active)
+
+    def test_release_rehits_without_motion(self):
+        self.press()
+        self.move()
+        self.dpg.mouse = (190, 30)
+        self.release()
+        self.assertEqual([], self.inserts)
+
+    def test_escape_and_refresh_cancel(self):
+        self.press()
+        self.move()
+        self.dpg.escapes[-1]()
+        self.release()
+        self.assertFalse(self.arbiter.palette_dragging)
+        self.press()
+        self.move()
+        self.palette.refresh()
+        self.release()
+        self.assertFalse(self.arbiter.palette_dragging)
+        self.assertEqual([], self.inserts)
+
+    def test_stale_generation_cancels(self):
+        self.press()
+        self.move()
+        self.workspace.preview_host.preview_property("leaf", "label", "Draft")
+        self.move()
+        self.release()
+        self.assertEqual([], self.inserts)
+        self.assertFalse(self.arbiter.palette_dragging)
+        self.assertIsNone(self.preview.metadata.get("drop_draw"))
+
+    def test_palette_blocks_preview_selection_and_resize(self):
+        self.press()
+        bounds = self.resize_binding.metadata["handle_bounds"]
+        self.dpg.mouse = ((bounds[0]+bounds[2])/2, (bounds[1]+bounds[3])/2)
+        self.dpg.hovered = {self.leaf_item}
+        for callback in self.dpg.mouse_down:
+            callback()
+        self.assertFalse(self.arbiter.resizing)
+        self.assertEqual([], self.selected)
+        self.release()
+        self.assertEqual([], self.resized)
+        self.assertFalse(self.arbiter.palette_dragging)
+
+    def test_cancel_keeps_pointer_reserved_until_release(self):
+        self.press()
+        self.move()
+        self.dpg.escapes[-1]()
+        self.assertIsNone(self.drag.token)
+        self.assertTrue(self.arbiter.palette_dragging)
+        self.dpg.hovered = {self.root_item}
+        for callback in self.dpg.mouse_down:
+            callback()
+        self.assertEqual([], self.selected)
+        self.release()
+        self.assertFalse(self.arbiter.palette_dragging)
+        self.assertEqual([], self.inserts)
+
+    def test_active_placement_refuses_drop(self):
+        self.placement.begin(self.palette.request_for("control.label"))
+        self.press()
+        self.move()
+        self.assertIsNone(self.preview.metadata.get("drop_draw"))
+        self.release()
+        self.assertTrue(self.placement.state.active)
+        self.assertEqual([], self.inserts)
+
+    def test_active_resize_denies_palette_press(self):
+        self.arbiter.begin_resize("leaf")
+        self.press()
+        self.assertIsNone(self.drag.token)
+        self.assertTrue(self.arbiter.resizing)
+        self.assertFalse(self.arbiter.palette_dragging)
+        self.arbiter.end_resize()
+
+    def test_click_activation_unchanged_and_drag_handle_has_no_callback(self):
+        item = self.binding.items["control.label"]
+        button = self.dpg.buttons[item]
+        button["callback"](item, None, button["user_data"])
+        self.assertEqual("control.label", self.requests[0].component_type_key)
+        self.assertNotIn("callback", self.dpg.buttons[self.handle])
+        self.press()
+        self.release()
+        self.assertEqual(1, len(self.requests))
+        self.assertEqual([], self.inserts)
+
+    def test_invisible_palette_cancels_and_dispose_ignores_late_callback(self):
+        self.press()
+        self.move()
+        self.dpg.invisible.add(self.binding.panel)
+        self.release()
+        self.assertEqual([], self.inserts)
+        self.assertFalse(self.arbiter.palette_dragging)
+        self.dpg.invisible.clear()
+        self.press()
+        self.move()
+        registry = self.binding.metadata["drag_registry"]
+        self.palette.dispose()
+        self.dpg.clicks[-1]()
+        self.release()
+        self.assertFalse(self.dpg.does_item_exist(registry))
+        self.assertFalse(self.arbiter.palette_dragging)
+        self.assertEqual([], self.inserts)
+
+    def test_closed_palette_does_not_start(self):
+        self.host.update(self.binding, replace(self.palette.state, closed=True))
+        self.handle = next(iter(self.binding.metadata["drag_items"]))
+        self.dpg.rects[self.handle] = ((5, 5), (48, 25))
+        self.press()
+        self.assertIsNone(self.drag.token)
+        self.assertFalse(self.arbiter.palette_dragging)
+
+
+if __name__ == "__main__":
+    unittest.main()

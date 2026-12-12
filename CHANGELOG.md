@@ -4,6 +4,12 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Ecosystem Extraction — Dear PyGui palette drag (post-v0.5.1 Tranche 14B2 preparation)
+
+- Add dedicated Dear PyGui Drag buttons without replacing ordinary palette activation. Route deepest stable-ID target by clipped viewport bounds and verified native ancestry, with disposable eligible-target outline and checked final insertion.
+- Reserve palette pointer ownership against preview selection and resizing; cancellation removes feedback immediately and retains ownership until release. Escape, stale generation, hidden palette, refresh and disposal are guarded.
+- Add 14 simulated adapter/transaction regressions; expected discovery 1011. Physical pointer capture, clipping/overlap, focus loss and native visual fit remain acceptance gates; no Windows acceptance or source publication claim.
+
 ### Ecosystem Extraction — Palette gesture routing and Tkinter drag (post-v0.5.1 Tranche 14B1 preparation)
 
 - Add presentation-scoped token/threshold routing over the existing checked preview-drop planner. Hover is neutral; stale generations, invalid targets, active Placement and drafts cannot insert; release replans once.

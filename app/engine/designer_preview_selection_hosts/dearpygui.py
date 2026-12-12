@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from app.engine.designer_dpg_drop_geometry import clipped_rect, contains
 from app.engine.designer_preview_pointer_arbiter import DearPyGuiDesignerPreviewPointerArbiter
 from app.framework.designer_preview_selection import (
     DesignerPreviewSelectionBinding,
@@ -113,6 +114,7 @@ class DearPyGuiDesignerPreviewSelectionHost:
             "handler_registry": handler_registry,
             "drawlist": drawlist,
             "selection_draw": None,
+            "drop_draw": None,
             "ordered": ordered,
             "on_select": on_select,
         }
@@ -151,6 +153,7 @@ class DearPyGuiDesignerPreviewSelectionHost:
     ) -> None:
         if not self.exists(binding):
             raise RuntimeError("Dear PyGui designer preview-selection binding is stale")
+        self.highlight_drop(binding, None)
         ordered = self._ordered_targets(targets)
         binding.targets.clear()
         by_id = {node_id: item for _depth, node_id, item, _selected in ordered}
@@ -159,6 +162,32 @@ class DearPyGuiDesignerPreviewSelectionHost:
         assert isinstance(binding.metadata, dict)
         binding.metadata["ordered"] = ordered
         self._draw_selection(binding)
+
+    def drop_target(self, binding, x, y):
+        if not self.exists(binding):
+            return None
+        dpg = self._dpg()
+        for _depth, node_id, item, _selected in binding.metadata["ordered"]:
+            if contains(clipped_rect(dpg, item, binding.surface), x, y):
+                return node_id
+        return None
+
+    def highlight_drop(self, binding, node_id):
+        if binding is None or not isinstance(binding.metadata, dict):
+            return
+        dpg = self._dpg()
+        metadata = binding.metadata
+        old = metadata.pop("drop_draw", None)
+        if old is not None and dpg.does_item_exist(old):
+            dpg.delete_item(old)
+        if node_id is None or not self.exists(binding):
+            return
+        bounds = clipped_rect(dpg, binding.targets.get(node_id), binding.surface)
+        if bounds is not None:
+            metadata["drop_draw"] = dpg.draw_rectangle(
+                bounds[:2], bounds[2:], color=(65, 210, 105, 255), thickness=2.0,
+                parent=metadata["drawlist"],
+            )
 
     def exists(self, binding: DesignerPreviewSelectionBinding) -> bool:
         if not isinstance(binding, DesignerPreviewSelectionBinding):
@@ -182,7 +211,7 @@ class DearPyGuiDesignerPreviewSelectionHost:
         metadata = binding.metadata
         if not isinstance(metadata, dict):
             return
-        for key in ("selection_draw", "handler_registry", "drawlist"):
+        for key in ("drop_draw", "selection_draw", "handler_registry", "drawlist"):
             item = metadata.get(key)
             if item is None:
                 continue

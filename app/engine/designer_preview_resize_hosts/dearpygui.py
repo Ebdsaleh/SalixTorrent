@@ -176,6 +176,8 @@ class DearPyGuiDesignerPreviewResizeHost:
         binding = DesignerPreviewResizeBinding(parent, metadata["item"], metadata)
 
         def mouse_down(_sender=None, _app_data=None, _user_data=None):
+            if self.pointer_arbiter is not None and self.pointer_arbiter.palette_dragging:
+                return
             item = metadata.get("item")
             current = metadata.get("target")
             if current is None or item is None or not self._is_handle_hit(dpg, metadata):
