@@ -21,7 +21,7 @@ from typing import Iterable, Sequence, TextIO
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DISCOVERY_TEST_COUNT = 1031
+DISCOVERY_TEST_COUNT = 1033
 
 
 @dataclass(frozen=True)
@@ -34,7 +34,7 @@ class ValidationCommand:
 
 
 def validation_commands(python_executable: str | Path) -> tuple[ValidationCommand, ...]:
-    """Return the ordered post-v0.5.1 Tranche-15B1 validation sequence."""
+    """Return the ordered post-v0.5.1 Tranche-15B2 validation sequence."""
 
     python = str(python_executable)
     return (
@@ -177,7 +177,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
         ValidationCommand(
             "Tkinter live backend regression",
             (python, "-m", "unittest", "tests.presentation.test_tkinter_backend", "-v"),
-            expected_test_count=48,
+            expected_test_count=50,
         ),
         ValidationCommand(
             "Localization extraction check",

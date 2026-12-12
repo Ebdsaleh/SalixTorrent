@@ -122,18 +122,23 @@ class TkinterDesignerPreviewSelectionHost:
         binding.targets.clear()
         on_select = metadata["on_select"]
 
-        selected_item = None
+        selected_items = []
         for target in targets:
             item = self._target_item(target)
             binding.targets[target.node_id] = item
-            if target.selected:
-                selected_item = item
+            if target.selection_member:
+                selected_items.append((item, target.selected))
             for widget in self._widgets(item):
                 if not self._widget_exists(widget):
                     continue
 
-                def clicked(_event=None, node_id=target.node_id):
-                    return on_select(node_id)
+                def clicked(event=None, node_id=target.node_id):
+                    state = getattr(event, "state", 0)
+                    mode = "toggle" if state & 0x4 else "add" if state & 0x1 else "replace"
+                    if mode == "replace":
+                        return on_select(node_id)
+                    on_select(node_id, mode=mode)
+                    return "break"
 
                 try:
                     bind_id = widget.bind("<Button-1>", clicked, add="+")
@@ -141,28 +146,28 @@ class TkinterDesignerPreviewSelectionHost:
                     continue
                 metadata["click_bindings"].append((widget, bind_id))
 
-        if selected_item is None:
-            return
-        mount = getattr(selected_item, "mount", None)
-        if mount is None:
-            mount = self._renderer.native_widget(selected_item)
-        if not self._widget_exists(mount):
-            return
-        try:
-            old = (
-                mount,
-                mount.cget("highlightthickness"),
-                mount.cget("highlightbackground"),
-                mount.cget("highlightcolor"),
-            )
-            metadata["highlights"].append(old)
-            mount.configure(
-                highlightthickness=2,
-                highlightbackground="#2f8ed8",
-                highlightcolor="#2f8ed8",
-            )
-        except Exception:
-            metadata["highlights"] = []
+        for selected_item, primary in selected_items:
+            mount = getattr(selected_item, "mount", None)
+            if mount is None:
+                mount = self._renderer.native_widget(selected_item)
+            if not self._widget_exists(mount):
+                continue
+            try:
+                old = (
+                    mount,
+                    mount.cget("highlightthickness"),
+                    mount.cget("highlightbackground"),
+                    mount.cget("highlightcolor"),
+                )
+                colour = "#2f8ed8" if primary else "#7396bd"
+                mount.configure(
+                    highlightthickness=2,
+                    highlightbackground=colour,
+                    highlightcolor=colour,
+                )
+                metadata["highlights"].append(old)
+            except Exception:
+                continue
 
     def build(
         self,

@@ -161,6 +161,9 @@ class DesignerHierarchyPanel:
         validator = getattr(self._host, "set_drop_validator", None)
         if callable(validator):
             validator(binding, self.can_reparent)
+        guard = getattr(self._host, "set_drag_guard", None)
+        if callable(guard):
+            guard(binding, lambda: len(self._workspace.state.selected_ids) <= 1)
         self._parent = parent
         self._binding = binding
         return binding

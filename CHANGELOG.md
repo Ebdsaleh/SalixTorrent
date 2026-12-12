@@ -4,6 +4,12 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Ecosystem Extraction — Interactive Tkinter multi-selection (post-v0.5.1 Tranche 15B2)
+
+- Route ordinary/Shift/Ctrl clicks to replace/add/toggle selection in hierarchy and preview, with primary/secondary row and outline feedback.
+- Guard group-origin hierarchy drags and retire stale queued clicks; preserve semantic selection and existing checked commands.
+- Add two live Tkinter regressions; expected discovery 1033. Dear PyGui interactive integration and Windows acceptance remain outstanding.
+
 ### Ecosystem Extraction — Multi-selection presentation policy (post-v0.5.1 Tranche 15B1)
 
 - Expose all stable selection members while retaining the existing primary flag; presenter callbacks accept normalized selection intent.

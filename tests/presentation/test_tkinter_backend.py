@@ -890,6 +890,109 @@ class TkinterBackendLiveTests(unittest.TestCase):
             panel.dispose()
             workspace.close()
 
+    def test_hierarchy_multi_selection_modifiers_and_group_drag_guard(self):
+        from app.framework.designer import DesignerIdentityMap, capture_component_tree
+
+        a, b, c = Button("A"), Button("B"), Button("C")
+        root = ControlColumn((a, b, c))
+        ids = DesignerIdentityMap(prefix="tk-multi-hierarchy")
+        for obj, key in ((root, "root"), (a, "a"), (b, "b"), (c, "c")):
+            ids.bind(obj, key)
+        workspace = DesignerWorkspace.create(capture_component_tree(root, identities=ids))
+        parent = ControlColumn(layout=ControlLayout(width=FILL, height=240))
+        parent.build(renderer=self.renderer)
+        panel = DesignerHierarchyPanel(workspace, TkinterDesignerHierarchyPanelHost(self.renderer))
+        binding = panel.build(parent=parent.require_item())
+        tree = binding.metadata["tree"]
+        self.addCleanup(workspace.close)
+        self.addCleanup(panel.dispose)
+        self.root.deiconify()
+        self.root.update()
+        generation = workspace.state.preview_generation
+
+        def press(node, state=0):
+            x, y, w, h = tree.bbox(binding.rows[node])
+            tree.event_generate("<ButtonPress-1>", x=x+65, y=y+h//2, state=state)
+            self.root.update()
+
+        def release(node, state=0):
+            x, y, w, h = tree.bbox(binding.rows[node])
+            tree.event_generate("<ButtonRelease-1>", x=x+65, y=y+h//2, state=state)
+            self.root.update()
+
+        press("a")
+        release("a")
+        press("b", 1)
+        release("b", 1)
+        self.assertEqual(("a", "b"), workspace.state.selected_ids)
+        self.assertIn("[Selected]", tree.item(binding.rows["a"], "text"))
+        self.assertIn("secondary", tree.item(binding.rows["a"], "tags"))
+        self.assertIn("[Primary]", tree.item(binding.rows["b"], "text"))
+        press("c", 4)
+        release("c", 4)
+        self.assertEqual(("a", "b", "c"), workspace.state.selected_ids)
+        press("c", 4)
+        release("c", 4)
+        self.assertEqual(("a", "b"), workspace.state.selected_ids)
+        press("b")
+        self.assertEqual(("b",), workspace.state.selected_ids)
+        self.assertEqual("", binding.metadata["drag_source"])
+        x, y, w, h = tree.bbox(binding.rows["a"])
+        tree.event_generate("<B1-Motion>", x=x+65, y=y+1)
+        release("a")
+        self.assertEqual(0, workspace.session.undo_depth)
+        self.assertEqual(generation, workspace.state.preview_generation)
+        self.assertEqual(("b",), workspace.state.selected_ids)
+
+    def test_preview_multi_selection_modifiers_and_highlight_cleanup(self):
+        from app.framework.designer import DesignerIdentityMap, capture_component_tree
+
+        a, b = Button("A"), Button("B")
+        root = ControlColumn((a, b))
+        ids = DesignerIdentityMap(prefix="tk-multi-preview")
+        for obj, key in ((root, "root"), (a, "a"), (b, "b")):
+            ids.bind(obj, key)
+        parent = ControlColumn(layout=ControlLayout(width=FILL, height=240))
+        parent.build(renderer=self.renderer)
+        workspace = DesignerWorkspace(
+            DesignerProjectFile.create(capture_component_tree(root, identities=ids)),
+            context=DesignerPreviewContext(layout_coordinator=LayoutCoordinator(TkinterLayoutHost(self.renderer))),
+            renderer=self.renderer, parent=parent.require_item(),
+        )
+        surface = DesignerPreviewSelectionSurface(workspace, TkinterDesignerPreviewSelectionHost(self.renderer))
+        binding = surface.build(parent=parent.require_item())
+        self.addCleanup(workspace.close)
+        self.addCleanup(surface.dispose)
+        self.root.deiconify()
+        self.root.update()
+        generation = workspace.state.preview_generation
+
+        def click(node, state=0):
+            self.renderer.native_widget(binding.targets[node]).event_generate("<Button-1>", state=state)
+            self.root.update()
+
+        click("a")
+        click("b", 1)
+        self.assertEqual(("a", "b"), workspace.state.selected_ids)
+        a_mount, b_mount = (binding.targets[n].mount for n in ("a", "b"))
+        self.assertEqual(2, int(a_mount.cget("highlightthickness")))
+        self.assertEqual(2, int(b_mount.cget("highlightthickness")))
+        self.assertNotEqual(a_mount.cget("highlightbackground"), b_mount.cget("highlightbackground"))
+        click("b", 4)
+        self.assertEqual(("a",), workspace.state.selected_ids)
+        self.assertEqual(0, int(b_mount.cget("highlightthickness")))
+        click("a", 4)
+        self.assertEqual((), workspace.state.selected_ids)
+        self.assertEqual(0, int(a_mount.cget("highlightthickness")))
+        click("b", 1)
+        click("a", 1)
+        click("a")
+        self.assertEqual(("a",), workspace.state.selected_ids)
+        self.assertEqual(generation, workspace.state.preview_generation)
+        self.assertEqual(0, workspace.session.undo_depth)
+        surface.dispose()
+        self.assertEqual(0, int(a_mount.cget("highlightthickness")))
+
     def test_designer_preview_selection_clicks_real_tkinter_preview_and_highlights(self):
         from app.framework.designer import DesignerIdentityMap, capture_component_tree
 

@@ -60,6 +60,10 @@ class TkinterDesignerHierarchyPanelHost:
                 parent_iid = binding.rows.get(row.parent_id, "")
                 iid = f"ecosystem_designer_hierarchy_{next(self._ids)}"
                 text = f"{row.type_key}  [{row.node_id}]"
+                if row.selected:
+                    text += "  [Primary]"
+                elif row.secondary_selected:
+                    text += "  [Selected]"
                 if row.focused:
                     text += "  *"
                 tree.insert(
@@ -68,6 +72,7 @@ class TkinterDesignerHierarchyPanelHost:
                     iid=iid,
                     text=text,
                     open=bool(row.expanded),
+                    tags=("secondary",) if row.secondary_selected else (),
                 )
                 binding.rows[row.node_id] = iid
                 reverse[iid] = row.node_id
@@ -76,6 +81,7 @@ class TkinterDesignerHierarchyPanelHost:
                     tree.insert(iid, "end", iid=dummy, text="")
 
             metadata["reverse"] = reverse
+            metadata["expandable_ids"] = {row.node_id for row in rows if row.expandable}
             selected = next((row.node_id for row in rows if row.selected), "")
             focused = next((row.node_id for row in rows if row.focused), "")
             selected_iid = binding.rows.get(selected)
@@ -119,6 +125,7 @@ class TkinterDesignerHierarchyPanelHost:
         feedback = StringVar(master=frame, value="")
         ttk.Label(frame, textvariable=feedback).pack(side="bottom", fill="x")
         tree = ttk.Treeview(frame, show="tree", selectmode="browse", height=self.height_rows)
+        tree.tag_configure("secondary", background="#dce8f5", foreground="#203a58")
         tree.pack(side="left", fill="both", expand=True)
         scrollbar = ttk.Scrollbar(frame, orient="vertical", command=tree.yview)
         scrollbar.pack(side="right", fill="y")
@@ -150,6 +157,20 @@ class TkinterDesignerHierarchyPanelHost:
             reverse = metadata.get("reverse", {})
             return str(reverse.get(str(tree.focus()), ""))
 
+        def queue_select(node_id, mode="replace"):
+            generation = binding.metadata.get("population_generation")
+
+            def dispatch():
+                current = binding.metadata
+                if (self.exists(binding) and current.get("population_generation") == generation
+                        and node_id in binding.rows):
+                    if mode == "replace":
+                        on_select(node_id)
+                    else:
+                        on_select(node_id, mode=mode)
+
+            self.renderer.root.after_idle(dispatch)
+
         def handle_select(_event=None):
             metadata = binding.metadata if isinstance(binding.metadata, dict) else {}
             if metadata.get("suppress"):
@@ -162,7 +183,7 @@ class TkinterDesignerHierarchyPanelHost:
                 # Rebuilding the tree from inside a native selection callback can
                 # invalidate the item Tcl is still dispatching.  Defer semantic
                 # dispatch until the current Tk event has unwound.
-                self.renderer.root.after_idle(lambda value=node_id: on_select(value))
+                queue_select(node_id)
             return None
 
         def handle_toggle(_event=None):
@@ -205,10 +226,21 @@ class TkinterDesignerHierarchyPanelHost:
             iid = str(tree.identify_row(event.y) or "")
             source_id = str(metadata.get("reverse", {}).get(iid, ""))
             clear_indicator()
-            metadata["drag_source"] = source_id
+            metadata["drag_source"] = ""
             metadata["drag_start"] = (int(event.x), int(event.y))
             metadata["drag_active"] = False
-            return None
+            if not source_id or (source_id in metadata.get("expandable_ids", ())
+                                 and "indicator" in tree.identify_element(event.x, event.y)):
+                return None
+            # Ctrl toggles; Shift adds (not a native contiguous range).
+            # Own row presses explicitly: clicking the already-primary row
+            # must collapse a group even without a TreeviewSelect event.
+            mode = "toggle" if event.state & 0x4 else "add" if event.state & 0x1 else "replace"
+            tree.focus_set()
+            if mode == "replace" and metadata.get("can_start_drag", lambda: True)():
+                metadata["drag_source"] = source_id
+            queue_select(source_id, mode)
+            return "break"
 
         def handle_drag_motion(event):
             metadata = binding.metadata if isinstance(binding.metadata, dict) else {}
@@ -263,6 +295,9 @@ class TkinterDesignerHierarchyPanelHost:
         tree.bind("<ButtonRelease-1>", handle_drag_release, add="+")
         self._populate(binding, rows)
         return binding
+
+    def set_drag_guard(self, binding, guard):
+        binding.metadata["can_start_drag"] = guard
 
     def set_drop_validator(self, binding, validator):
         binding.metadata["can_drop"] = validator
