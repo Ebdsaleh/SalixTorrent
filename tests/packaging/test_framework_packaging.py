@@ -157,6 +157,7 @@ class FrameworkPackagingTests(unittest.TestCase):
                     AxisAnchor,
                     Button,
                     ComponentLayoutProfile,
+                    ControlColumn,
                     ControlLayout,
                     PlacedComponent,
                     PositionedPanel,
@@ -401,6 +402,25 @@ class FrameworkPackagingTests(unittest.TestCase):
                         return bool(binding.panel["alive"])
                     def dispose(self, binding):
                         binding.panel["alive"] = False
+
+                simple_column = ControlColumn((Button("Original"),))
+                simple_ids = DesignerIdentityMap(prefix="drop")
+                simple_ids.bind(simple_column, "drop-target")
+                simple_snapshot = capture_component_tree(simple_column, identities=simple_ids)
+                drop_workspace = DesignerWorkspace.create(simple_snapshot)
+                drop_palette = DesignerComponentPalette(drop_workspace, PortablePaletteHost())
+                drop_placement = DesignerComponentPlacementSurface(drop_workspace, PortablePlacementHost())
+                drop_request = drop_palette.request_for("control.label")
+                drop_plan = drop_placement.plan_preview_drop(
+                    drop_request, "drop-target", drop_workspace.preview_host.generation
+                )
+                assert drop_workspace.session.undo_depth == 0
+                drop_inserted = drop_placement.commit_preview_drop(drop_plan)
+                assert drop_workspace.preview_host.component(drop_inserted).text == "Label"
+                assert drop_workspace.session.undo_depth == 1
+                assert drop_workspace.undo() is True
+                assert drop_workspace.session.snapshot == simple_snapshot
+                drop_workspace.close()
 
                 portable_placement_host = PortablePlacementHost()
                 portable_placement = DesignerComponentPlacementSurface(

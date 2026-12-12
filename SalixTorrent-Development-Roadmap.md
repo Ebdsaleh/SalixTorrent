@@ -1,8 +1,8 @@
 # SalixTorrent Development Roadmap
 
 **Current application version string:** `0.5.1`
-**Roadmap status:** v0.5.1 remains released/tagged; post-v0.5.1 Tranche 12 is published on `dev` at `d442a18c723cf13fc616880a4e025c3ae9f32f40`; Tranche 13 reconstruction is prepared, pending Windows acceptance.
-**Current implementation checkpoint:** post-v0.5.1 Tranche 13 reconstruction adds stable-ID before/into/after hierarchy insertion, with native adapters and checked structural transactions.
+**Roadmap status:** v0.5.1 remains released/tagged; post-v0.5.1 Tranche 12 is published on `dev` at `d442a18c723cf13fc616880a4e025c3ae9f32f40`; Tranche 13 and 14A reconstructions are prepared, pending Windows acceptance.
+**Current implementation checkpoint:** post-v0.5.1 Tranche 14A reconstruction adds backend-neutral palette preview-drop planning and checked insertion over the prepared Tranche 13 hierarchy insertion boundary; native gesture wiring remains next.
 **Historical post-v0.5.1 Tranche-11 real Windows regression baseline:** 946 / 946 in both accepted post-v0.5.1 Tranche-11 discovery forms with one expected non-Windows shell-behavior skip; layout/drag 23 / 23, designer/relocation 334 / 334, GUI components 64 / 64 and Tkinter 46 / 46; visual smoke and pre-commit passed; Tranche 11 is published at `7bc5192ccbd486483967351e016a066d3e94d9ce`.
 **Accepted Tranche 12 baseline:** 643 / 643 in both real-Windows discovery forms with one expected skip; preview 12 / 12, designer/relocation 56 / 56, GUI components 64 / 64, Tkinter 22 / 22, visuals and pre-commit passed; closure/push checkpoint `8d05ca8b059cef0ba386f324c215f2e80a9bfa83`
 **Accepted Tranche 13 baseline:** 655 / 655 in both real-Windows discovery forms with one expected skip; preview host 11 / 11, designer/relocation 67 / 67, GUI components 64 / 64, Tkinter 23 / 23, localization current, visuals and pre-commit passed; implementation `ddfb3ef2269acb33484cd6fe2f99af47fa40140f`, closure/push checkpoint `4b0968bfdf91ce040eeefd641b1e315244a325e6`
@@ -1074,6 +1074,15 @@ Palette drag-to-preview, multi-selection/mixed-value Inspector state, snapping/g
 ### A37. Hierarchy insertion — post-v0.5.1 Tranche 13 reconstruction
 
 Add before/into/after planning over the current immutable snapshot. Same-parent reordering keeps the existing child relationship; cross-parent adjacency is conservative and requires a metadata-free slot. The presenter refuses active preview drafts and delegates one checked move/reparent operation; hover eligibility does not modify history or selection. Tkinter uses row-thirds with insertion lines and text; Dear PyGui provides explicit Before/After targets and retains row drop for Into. Native visual usability must be verified on both backends. Targets: 14 focused, 358 designer/relocation, 64 GUI, 47 Tkinter and 971 full discovery tests. This is a new implementation from the published T12 baseline, not recovery of earlier unpublished bytes. No Windows acceptance or publication claim is made. Next: palette drop semantics, native palette drag, multi-selection, then alignment.
+
+
+### A38. Palette preview drop semantics — post-v0.5.1 Tranche 14A reconstruction
+
+`DesignerComponentPalette.request_for` returns the same validated catalog request without dispatching ordinary click Placement. `DesignerComponentPlacementSurface.plan_preview_drop` requires an exact stable target ID and current preview generation. Only a single available metadata-free child slot is eligible, sparse creation must reconstruct, and structural insertion is checked without touching the document or pending form. Active Placement, stale/draft previews and ambiguous relationships are rejected without fallback.
+
+`commit_preview_drop` replans and rejects stale or altered plans (including plans from another placement surface), then delegates the existing checked insertion transaction, stable-ID allocation, catalog metadata and selection/focus/reveal. The commit is one undoable operation. Native pointer gestures, target feedback and click arbitration remain separate Tranche 14B work.
+
+Expected gates: 10 focused preview-drop, 368 designer/relocation, 64 GUI components, 47 Tkinter and 981 complete discovery tests; localization, headless, compile, Git, native visual and pre-commit acceptance remain required. No Windows acceptance or source publication claim is made.
 
 
 ---

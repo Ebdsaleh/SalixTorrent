@@ -291,19 +291,23 @@ class DesignerComponentPalette:
         self._host.update(self._binding, state)
         return self._binding
 
-    def activate(self, component_type_key: object) -> DesignerComponentInsertRequest:
-        """Return one explicit placement request without changing the document."""
+    def request_for(self, component_type_key: object) -> DesignerComponentInsertRequest:
+        """Build a current catalog request without dispatching explicit Placement."""
 
         state = self.state
         if state.closed:
             raise RuntimeError("designer workspace is closed")
         entry = state.entry(component_type_key)
-        request = DesignerComponentInsertRequest(
+        return DesignerComponentInsertRequest(
             component_type_key=entry.component_type_key,
             label=entry.label,
             category=entry.category,
             target_hint=state.target_hint,
         )
+
+    def activate(self, component_type_key: object) -> DesignerComponentInsertRequest:
+        """Retain ordinary palette activation through explicit Placement."""
+        request = self.request_for(component_type_key)
         if self._on_request is not None:
             self._on_request(request)
         return request

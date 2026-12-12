@@ -21,7 +21,7 @@ from typing import Iterable, Sequence, TextIO
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DISCOVERY_TEST_COUNT = 971
+DISCOVERY_TEST_COUNT = 981
 
 
 @dataclass(frozen=True)
@@ -34,7 +34,7 @@ class ValidationCommand:
 
 
 def validation_commands(python_executable: str | Path) -> tuple[ValidationCommand, ...]:
-    """Return the ordered post-v0.5.1 Tranche-13 reconstruction validation sequence."""
+    """Return the ordered post-v0.5.1 Tranche-14A reconstruction validation sequence."""
 
     python = str(python_executable)
     return (
@@ -102,6 +102,11 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
             expected_test_count=14,
         ),
         ValidationCommand(
+            "Post-v0.5.1 Tranche 14A reconstructed palette preview planning",
+            (python, "-m", "unittest", "tests.presentation.test_designer_palette_preview_drop", "-v"),
+            expected_test_count=10,
+        ),
+        ValidationCommand(
             "Torrent detail-menu routing regression",
             (python, "-m", "unittest", "tests.presentation.test_structural_migration", "-v"),
             expected_test_count=6,
@@ -120,6 +125,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
                 "tests.presentation.test_designer_preview_selection",
                 "tests.presentation.test_designer_component_palette",
                 "tests.presentation.test_designer_component_placement",
+                "tests.presentation.test_designer_palette_preview_drop",
                 "tests.presentation.test_designer_shell_shortcuts",
                 "tests.presentation.test_designer_preview_sizing",
                 "tests.presentation.test_designer_preview_resize",
@@ -143,7 +149,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
                 "tests.packaging.test_tranche_validation",
                 "-v",
             ),
-            expected_test_count=358,
+            expected_test_count=368,
         ),
         ValidationCommand(
             "GUI component regression",

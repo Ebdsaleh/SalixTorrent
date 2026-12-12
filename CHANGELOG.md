@@ -4,6 +4,13 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Ecosystem Extraction — Palette preview placement planning (post-v0.5.1 Tranche 14A reconstruction)
+
+- Split non-dispatching catalog request creation from ordinary palette activation. Explicit Placement remains the existing click workflow.
+- Add immutable preview-drop planning for an exact target ID and preview generation. Reject stale/draft previews, active Placement, leaf or missing targets, ambiguous/metadata-bearing slots and unsupported sparse templates; do not infer a parent or allocate document state during hover.
+- Revalidate the plan before the existing checked insertion transaction. Preserve collision-safe stable IDs, missing catalog type metadata, selection/focus/reveal and one-step Undo/Redo. Plans are scoped to their originating placement surface.
+- Add 10 focused regressions and a copied/renamed-framework insertion proof. Expected discovery 981; native drag/visual validation and formal acceptance remain outstanding.
+
 ### Ecosystem Extraction — Hierarchy insertion (post-v0.5.1 Tranche 13 reconstruction)
 
 - Add backend-neutral before/into/after drop planning against stable IDs. Same-parent adjacency uses checked reorder and retains relationship metadata; cross-parent adjacency requires an unambiguous metadata-free slot. Root, cycles, stale/missing IDs, and active preview drafts are refused.

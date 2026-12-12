@@ -14,7 +14,7 @@ history/dirty state and preview replacement remain backend-neutral.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from typing import Callable, Protocol, runtime_checkable
 
@@ -202,6 +202,19 @@ class _InsertCatalogComponent:
 
 
 @dataclass(frozen=True)
+class DesignerPreviewDropPlan:
+    """Ephemeral append plan for a specific stable target and preview generation."""
+
+    request: DesignerComponentInsertRequest
+    target_id: str
+    preview_generation: int
+    node_id: str
+    slot_key: str
+    index: int
+    _owner: object = field(repr=False)
+
+
+@dataclass(frozen=True)
 class DesignerPlacementSlotOption:
     key: str
     label: str
@@ -379,6 +392,7 @@ class DesignerComponentPlacementSurface:
         self._title = str(title)
         self._on_change = on_change
         self._on_error = on_error
+        self._drop_owner = object()
         self._request: DesignerComponentInsertRequest | None = None
         self._node_id = ""
         self._parent_id = ""
@@ -498,6 +512,92 @@ class DesignerComponentPlacementSurface:
         except Exception as exc:
             return str(exc)
         return ""
+
+    def _preview_drop_command(self, plan: DesignerPreviewDropPlan) -> _InsertCatalogComponent:
+        request = plan.request
+        return _InsertCatalogComponent(
+            parent_id=plan.target_id,
+            node=DesignerNode(plan.node_id, request.component_type_key,
+                              _initial_properties(request.component_type_key, request.label,
+                                                  plan.node_id, None)),
+            type_descriptor=self._catalog.get(request.component_type_key).to_descriptor(),
+            slot=plan.slot_key,
+            metadata=None,
+            index=plan.index,
+        )
+
+    def plan_preview_drop(self, request: DesignerComponentInsertRequest, target_id: object,
+                          preview_generation: int) -> DesignerPreviewDropPlan:
+        """Plan a drop on an exact rendered stable ID, never infer a fallback.
+
+        Planning is document/history/selection/Placement neutral. Native hosts
+        must discard plans when the gesture is cancelled or the preview changes.
+        The checked commit revalidates the final plan rather than trusting hover.
+        """
+        workspace = self._workspace
+        if workspace.closed or workspace.preview_host.closed:
+            raise RuntimeError("designer workspace or preview is closed")
+        if self._request is not None:
+            raise ValueError("finish or cancel explicit Placement before dropping")
+        preview = workspace.preview_host
+        if (type(preview_generation) is not int or
+                preview_generation != preview.generation or preview.has_preview_draft):
+            raise ValueError("stale or draft designer preview")
+        if not isinstance(request, DesignerComponentInsertRequest):
+            raise TypeError("designer preview drop requires DesignerComponentInsertRequest")
+        spec = self._catalog.get(request.component_type_key)
+        if (request.label != str(spec.label) or request.category != spec.category or
+                request.requires_placement is not True):
+            raise ValueError("designer preview drop request does not match catalog entry")
+        target_id = _key(target_id, field="designer preview drop target id")
+        snapshot = workspace.session.snapshot
+        target = _node(snapshot, target_id)
+        # Do not accept a document-only ID which is missing from the current preview.
+        preview.component(target_id)
+        descriptor = next((entry for entry in snapshot.types if entry.get("key") == target.type_key), None)
+        slots = () if descriptor is None else descriptor.get("child_slots", ())
+        if (descriptor is None or not descriptor.get("accepts_children") or
+                len(slots) != 1 or len(self._catalog.get(target.type_key).child_slots) != 1):
+            raise ValueError("preview drop requires one unambiguous child slot; use Placement")
+        slot = slots[0]
+        slot_key = _key(slot.get("key"), field="designer preview child slot")
+        catalog_slot = self._catalog.get(target.type_key).child_slots[0]
+        if (slot_key != catalog_slot.key or slot.get("required_metadata") or
+                catalog_slot.required_metadata or
+                not _slot_compatible(target.type_key, slot_key, request.component_type_key)):
+            raise ValueError("preview drop requires explicit relationship metadata; use Placement")
+        if (not slot.get("multiple", True) or not catalog_slot.multiple) and any(
+                child.slot == slot_key for child in target.children):
+            raise ValueError("preview drop target has no available child slot")
+        node_id = _allocate_node_id(snapshot, request.component_type_key)
+        error = self._creation_support_error(request, node_id)
+        if error:
+            raise ValueError("designer component cannot be created as a sparse node yet: " + error)
+        plan = DesignerPreviewDropPlan(request, target_id, preview_generation,
+                                       node_id, slot_key, len(target.children), self._drop_owner)
+        # Structural validation is pure; native preview construction remains
+        # the checked workspace transaction's responsibility on release.
+        self._preview_drop_command(plan).apply(snapshot)
+        return plan
+
+    def commit_preview_drop(self, plan: DesignerPreviewDropPlan) -> str:
+        """Revalidate and commit exactly one insertion using the existing owner."""
+        if not isinstance(plan, DesignerPreviewDropPlan):
+            raise TypeError("designer preview drop requires DesignerPreviewDropPlan")
+        current = self.plan_preview_drop(plan.request, plan.target_id, plan.preview_generation)
+        if current != plan:
+            raise ValueError("designer preview drop plan no longer matches current placement")
+        try:
+            if not self._workspace.execute(self._preview_drop_command(current)):
+                raise RuntimeError("designer preview drop produced no document change")
+            self._workspace.select_and_focus_node(current.node_id)
+            self._workspace.reveal_selected_in_hierarchy()
+        except Exception as exc:
+            if self._on_error is not None:
+                self._on_error(exc)
+            raise
+        self._notify()
+        return current.node_id
 
     def begin(self, request: DesignerComponentInsertRequest) -> DesignerComponentPlacementState:
         if self._workspace.closed:
@@ -655,6 +755,7 @@ class DesignerComponentPlacementSurface:
 
 
 __all__ = [
+    "DesignerPreviewDropPlan",
     "DesignerComponentPlacementBinding",
     "DesignerComponentPlacementHost",
     "DesignerComponentPlacementState",
