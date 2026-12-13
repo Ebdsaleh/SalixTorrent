@@ -2,13 +2,21 @@
 from __future__ import annotations
 
 import unittest
+from contextlib import contextmanager
 from unittest.mock import patch
 
 from app.framework.components import Button, ControlColumn, ControlLayout, PositionedPanel, anchored, positioned
 from app.framework.designer import DesignerChild, DesignerIdentityMap, DesignerNode, DesignerSnapshot, capture_component_tree
-from app.framework.designer_alignment import AlignDesignerNodes
+from app.framework.designer_alignment import AlignDesignerNodes, DESIGNER_ALIGNMENT_MODES
 from app.framework.designer_structure import locate_designer_node
 from app.framework.designer_workspace import DesignerWorkspace
+from app.framework.designer_shell import (
+    DESIGNER_ALIGN_MENU_COMMAND, DESIGNER_COPY_COMMAND, DESIGNER_UNDO_COMMAND,
+    DesignerShellCommands, alignment_command_key,
+)
+from app.framework.designer_shell_menu import DesignerShellMenu
+from app.engine.command_menu_hosts.dearpygui import DearPyGuiCommandMenuHost
+from tests.presentation.test_designer_shell_menu import FakeMenuHost
 
 
 def fixture(*, a_width=30, b_width=40, a_x=10, b_x=80, use_anchor=False):
@@ -188,6 +196,162 @@ class DesignerAlignmentTests(unittest.TestCase):
         self.assertIs(before, w.session.snapshot)
         self.assertTrue(w.preview_host.has_preview_draft)
         self.assertEqual(generation, w.state.preview_generation)
+
+
+class DesignerAlignmentCommandTests(unittest.TestCase):
+    def workspace(self, snap=None):
+        w = DesignerWorkspace.create(snap or fixture())
+        self.addCleanup(w.close)
+        return w
+
+    @staticmethod
+    def select_group(w):
+        w.select_node("a")
+        w.select_node("c", mode="add")
+        w.select_node("b", mode="add")
+
+    def test_menu_projects_six_commands_without_editing(self):
+        w = self.workspace()
+        shell = DesignerShellCommands(w)
+        self.assertFalse(shell.command(DESIGNER_ALIGN_MENU_COMMAND).enabled)
+        self.select_group(w)
+        before = w.session.snapshot
+        generation = w.state.preview_generation
+        menu = shell.command(DESIGNER_ALIGN_MENU_COMMAND)
+        self.assertTrue(menu.enabled)
+        self.assertEqual(tuple(alignment_command_key(m) for m in DESIGNER_ALIGNMENT_MODES),
+                         tuple(c.key for c in menu.children))
+        self.assertTrue(all(c.enabled for c in menu.children))
+        self.assertFalse(shell.command(DESIGNER_COPY_COMMAND).enabled)
+        self.assertIs(before, w.session.snapshot)
+        self.assertEqual(generation, w.state.preview_generation)
+        self.assertEqual(0, w.session.undo_depth)
+
+    def test_eligibility_is_axis_specific_and_refuses_active_drafts(self):
+        w = self.workspace(fixture(a_width="fill"))
+        self.select_group(w)
+        shell = DesignerShellCommands(w)
+        for mode in ("left", "top", "vertical_center", "bottom"):
+            self.assertTrue(shell.command(alignment_command_key(mode)).enabled)
+        for mode in ("right", "horizontal_center"):
+            self.assertFalse(shell.command(alignment_command_key(mode)).enabled)
+        w.preview_selected_property("label", "Draft")
+        self.assertFalse(shell.command(DESIGNER_ALIGN_MENU_COMMAND).enabled)
+        self.assertTrue(w.preview_host.has_preview_draft)
+
+    def test_noop_and_incompatible_groups_are_disabled(self):
+        w = self.workspace()
+        self.select_group(w)
+        shell = DesignerShellCommands(w)
+        key = alignment_command_key("left")
+        self.assertTrue(shell.dispatch(key))
+        self.assertFalse(shell.command(key).enabled)
+        with self.assertRaisesRegex(RuntimeError, "disabled"):
+            shell.dispatch(key)
+        self.assertEqual(1, w.session.undo_depth)
+        w.select_node("root", mode="add")
+        self.assertFalse(shell.command(DESIGNER_ALIGN_MENU_COMMAND).enabled)
+        w.close()
+        self.assertFalse(shell.command(DESIGNER_ALIGN_MENU_COMMAND).enabled)
+
+    def test_all_modes_dispatch_one_history_edit(self):
+        for mode in DESIGNER_ALIGNMENT_MODES:
+            with self.subTest(mode=mode):
+                w = self.workspace()
+                self.select_group(w)
+                before = w.session.snapshot
+                shell = DesignerShellCommands(w)
+                self.assertTrue(shell.dispatch(alignment_command_key(mode)))
+                self.assertEqual(AlignDesignerNodes(("a", "c", "b"), mode).apply(before),
+                                 w.session.snapshot)
+                self.assertEqual(1, w.session.undo_depth)
+                self.assertTrue(shell.dispatch(DESIGNER_UNDO_COMMAND))
+                self.assertEqual(before, w.session.snapshot)
+                self.assertEqual(("a", "c", "b"), w.state.selected_ids)
+
+    def test_stale_menu_revalidates_and_refreshes_after_dispatch(self):
+        w = self.workspace()
+        self.select_group(w)
+        host = FakeMenuHost()
+        results = []
+        menu = DesignerShellMenu(DesignerShellCommands(w), host, on_result=lambda *args: results.append(args))
+        menu.build()
+        self.addCleanup(menu.dispose)
+        key = alignment_command_key("left")
+        w.select_node("a")
+        with self.assertRaisesRegex(RuntimeError, "disabled"):
+            host.callback(key)
+        self.assertEqual([], results)
+        self.assertEqual(0, w.session.undo_depth)
+        self.select_group(w)
+        menu.refresh()
+        self.assertTrue(host.callback(key))
+        self.assertEqual([(key, True)], results)
+        self.assertFalse(host.updated[-1].get(key).enabled)
+        self.assertTrue(host.updated[-1].get(DESIGNER_UNDO_COMMAND).enabled)
+
+    def test_example_has_compatible_positioned_fixture_and_preserves_original_actions(self):
+        from examples.ecosystem_designer_shell import _designer_snapshot
+
+        snap = _designer_snapshot()
+        w = self.workspace(snap)
+        for key in ("alignment-a", "alignment-c", "alignment-b"):
+            w.select_node(key, mode="add")
+        self.assertTrue(all(w.can_align_selected(mode) for mode in DESIGNER_ALIGNMENT_MODES))
+        self.assertTrue(any(node.properties.get("label") == "Actions" for node in snap.root.walk()))
+        self.assertTrue(any(node.properties.get("label") == "Secondary" for node in snap.root.walk()))
+
+    def test_simulated_dearpygui_menu_routes_alignment_and_updates_enabled_state(self):
+        class DPG:
+            def __init__(self):
+                self.items = {}
+
+            def add(self, **kwargs):
+                key = len(self.items) + 1
+                self.items[key] = kwargs
+                return key
+
+            @contextmanager
+            def window(self, **kwargs):
+                yield self.add(**kwargs)
+
+            @contextmanager
+            def menu(self, **kwargs):
+                yield self.add(**kwargs)
+
+            def add_menu_item(self, **kwargs):
+                return self.add(**kwargs)
+
+            def does_item_exist(self, item):
+                return item in self.items
+
+            def configure_item(self, item, **kwargs):
+                self.items[item].update(kwargs)
+
+            def delete_item(self, item):
+                self.items.pop(item, None)
+
+            def add_text(self, text):
+                return self.add(text=text)
+
+            def add_separator(self):
+                return self.add()
+
+        w = self.workspace()
+        self.select_group(w)
+        fake = DPG()
+        host = DearPyGuiCommandMenuHost()
+        host._dpg = lambda: fake
+        menu = DesignerShellMenu(DesignerShellCommands(w), host)
+        binding = menu.build()
+        self.addCleanup(menu.dispose)
+        key = alignment_command_key("left")
+        item = fake.items[binding.items[key]]
+        self.assertTrue(item["enabled"])
+        self.assertTrue(item["callback"](None, None, item["user_data"]))
+        self.assertEqual(1, w.session.undo_depth)
+        self.assertFalse(item["enabled"])
+        self.assertTrue(fake.items[binding.items[DESIGNER_UNDO_COMMAND]]["enabled"])
 
 
 if __name__ == "__main__":

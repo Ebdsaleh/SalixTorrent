@@ -25,6 +25,17 @@ _ALIGNMENT_LABELS = {
 }
 
 
+DESIGNER_ALIGNMENT_MODES = tuple(_ALIGNMENT_LABELS)
+
+
+def alignment_label(alignment: DesignerAlignment) -> str:
+    """Return the shared command/history label for one alignment mode."""
+
+    if not isinstance(alignment, str) or alignment not in _ALIGNMENT_LABELS:
+        raise ValueError("unknown designer alignment")
+    return _ALIGNMENT_LABELS[alignment]
+
+
 @dataclass(frozen=True)
 class AlignDesignerNodes:
     """One atomic edit of fixed child relationships under a common panel.
@@ -40,8 +51,7 @@ class AlignDesignerNodes:
     alignment: DesignerAlignment
 
     def __init__(self, node_ids: Iterable[str], alignment: DesignerAlignment):
-        if not isinstance(alignment, str) or alignment not in _ALIGNMENT_LABELS:
-            raise ValueError("unknown designer alignment")
+        alignment_label(alignment)
         if isinstance(node_ids, (str, bytes)):
             raise TypeError("alignment requires an iterable of stable IDs")
         ids = tuple(node_ids)
@@ -53,7 +63,7 @@ class AlignDesignerNodes:
 
     @property
     def label(self) -> str:
-        return _ALIGNMENT_LABELS[self.alignment]
+        return alignment_label(self.alignment)
 
     def apply(self, snapshot: DesignerSnapshot) -> DesignerSnapshot:
         locations = tuple(locate_designer_node(snapshot, key) for key in self.node_ids)

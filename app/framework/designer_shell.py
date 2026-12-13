@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
+from .designer_alignment import DESIGNER_ALIGNMENT_MODES, DesignerAlignment, alignment_label
 from .designer_clipboard import DesignerClipboardPayload
 from .designer_editing import DESIGNER_REDO_COMMAND, DESIGNER_UNDO_COMMAND
 from .designer_navigation import DesignerHierarchyReveal, DesignerNavigationDirection
@@ -29,6 +30,7 @@ from .interactions import CommandSet, CommandSpec
 DESIGNER_FILE_MENU_COMMAND = "designer.shell.file"
 DESIGNER_EDIT_MENU_COMMAND = "designer.shell.edit"
 DESIGNER_NAVIGATE_MENU_COMMAND = "designer.shell.navigate"
+DESIGNER_ALIGN_MENU_COMMAND = "designer.shell.align"
 
 DESIGNER_NEW_PROJECT_COMMAND = "designer.project.new"
 DESIGNER_OPEN_PROJECT_COMMAND = "designer.project.open"
@@ -41,6 +43,16 @@ DESIGNER_REMOVE_COMMAND = "designer.structure.remove"
 DESIGNER_MOVE_UP_COMMAND = "designer.structure.move_up"
 DESIGNER_MOVE_DOWN_COMMAND = "designer.structure.move_down"
 DESIGNER_REVEAL_SELECTION_COMMAND = "designer.hierarchy.reveal_selection"
+
+
+def alignment_command_key(alignment: DesignerAlignment) -> str:
+    """Return the stable shell command key for a supported alignment mode."""
+
+    alignment_label(alignment)
+    return f"designer.align.{alignment}"
+
+
+_ALIGNMENT_BY_COMMAND = {alignment_command_key(mode): mode for mode in DESIGNER_ALIGNMENT_MODES}
 
 
 def navigation_command_key(direction: DesignerNavigationDirection | str) -> str:
@@ -209,6 +221,12 @@ class DesignerShellCommands:
                 )
             )
 
+        alignment_commands = tuple(
+            CommandSpec(alignment_command_key(mode), alignment_label(mode),
+                        enabled=active and workspace.can_align_selected(mode))
+            for mode in DESIGNER_ALIGNMENT_MODES
+        )
+
         commands = (
             CommandSpec(
                 DESIGNER_FILE_MENU_COMMAND,
@@ -259,6 +277,12 @@ class DesignerShellCommands:
                         DESIGNER_REMOVE_COMMAND,
                         "Remove",
                         enabled=remove_enabled,
+                    ),
+                    CommandSpec(
+                        DESIGNER_ALIGN_MENU_COMMAND,
+                        "Align to Primary",
+                        enabled=any(command.enabled for command in alignment_commands),
+                        children=alignment_commands,
                     ),
                 ),
             ),
@@ -361,6 +385,8 @@ class DesignerShellCommands:
                 if changed and workspace.state.has_selection:
                     workspace.reveal_selected_in_hierarchy()
                 return changed
+            if command_key in _ALIGNMENT_BY_COMMAND:
+                return workspace.align_selected(_ALIGNMENT_BY_COMMAND[command_key])
             if command_key == DESIGNER_REVEAL_SELECTION_COMMAND:
                 return workspace.reveal_selected_in_hierarchy()
             if command_key in _NAVIGATION_BY_COMMAND:
@@ -377,6 +403,8 @@ class DesignerShellCommands:
 
 
 __all__ = [
+    "DESIGNER_ALIGN_MENU_COMMAND",
+    "alignment_command_key",
     "DESIGNER_COPY_COMMAND",
     "DESIGNER_DUPLICATE_COMMAND",
     "DESIGNER_MOVE_DOWN_COMMAND",

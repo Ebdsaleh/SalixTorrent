@@ -605,6 +605,61 @@ class TkinterBackendLiveTests(unittest.TestCase):
         self.assertTrue(presenter.dispose())
         self.assertTrue(workspace.close())
 
+    def test_designer_alignment_menu_dispatches_real_tkinter_preview_and_undo(self):
+        from app.framework.designer_shell import alignment_command_key
+        from examples.ecosystem_designer_shell import _designer_snapshot
+
+        workspace = DesignerWorkspace(
+            DesignerProjectFile.create(_designer_snapshot()),
+            context=DesignerPreviewContext(layout_coordinator=LayoutCoordinator(TkinterLayoutHost(self.renderer))),
+            renderer=self.renderer,
+        )
+        surface = DesignerPreviewSelectionSurface(workspace, TkinterDesignerPreviewSelectionHost(self.renderer))
+        surface.build(parent=workspace.preview_host.preview.root.require_item())
+        menu = DesignerShellMenu(DesignerShellCommands(workspace), TkinterCommandMenuHost(self.root),
+                                 on_result=lambda *_: surface.refresh())
+        try:
+            ids = ("alignment-a", "alignment-c", "alignment-b")
+            for key in ids:
+                workspace.select_node(key, mode="add")
+            surface.refresh()
+            binding = menu.build()
+            self.root.deiconify()
+            self.root.update_idletasks()
+            before = workspace.session.snapshot
+
+            def rectangles():
+                self.root.update_idletasks()
+                result = []
+                for key in ids:
+                    mount = workspace.preview_host.component(key).require_item().mount
+                    result.append((mount.winfo_x(), mount.winfo_y(), mount.winfo_width(), mount.winfo_height()))
+                return result
+
+            def invoke(key):
+                item = binding.items[key]
+                self.assertEqual("normal", item.menu.entrycget(item.index, "state"))
+                item.menu.invoke(item.index)
+                self.root.update_idletasks()
+
+            for mode, metric in (("left", lambda r: r[0]), ("right", lambda r: r[0]+r[2]),
+                                 ("horizontal_center", lambda r: r[0]+r[2]/2),
+                                 ("top", lambda r: r[1]), ("bottom", lambda r: r[1]+r[3]),
+                                 ("vertical_center", lambda r: r[1]+r[3]/2)):
+                with self.subTest(mode=mode):
+                    invoke(alignment_command_key(mode))
+                    self.assertEqual(1, workspace.session.undo_depth)
+                    self.assertEqual(ids, workspace.state.selected_ids)
+                    values = [metric(rect) for rect in rectangles()]
+                    self.assertLessEqual(max(values)-min(values), 1)
+                    invoke(DESIGNER_UNDO_COMMAND)
+                    self.assertEqual(before, workspace.session.snapshot)
+                    self.assertEqual(ids, workspace.state.selected_ids)
+        finally:
+            menu.dispose()
+            surface.dispose()
+            workspace.close()
+
     def test_designer_shell_shortcuts_dispatch_real_tkinter_structural_commands(self):
         from app.framework.designer import DesignerIdentityMap, capture_component_tree
 

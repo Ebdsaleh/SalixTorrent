@@ -27,6 +27,8 @@ from app.framework.components import (
     ControlLayout,
     FILL,
     Label,
+    PositionedPanel,
+    positioned,
     SectionPanel,
     SplitOrientation,
     SplitPane,
@@ -54,13 +56,23 @@ def _designer_snapshot():
         Button("Actions"),
         Button("Secondary"),
     ))
+    alignment = PositionedPanel((
+        positioned(Button("Align A", layout=ControlLayout(width=90, height=28)), x=10, y=8),
+        positioned(Button("Align B", layout=ControlLayout(width=120, height=32)), x=110, y=52),
+        positioned(Button("Align C", layout=ControlLayout(width=100, height=26)), x=60, y=96),
+    ), layout=ControlLayout(width=260, height=140), fit_content=False, border=True)
     source = ControlColumn((
         Label("Editable preview document"),
         actions,
+        Label("Shift/Ctrl select; Edit > Align to Primary"),
+        alignment,
     ))
     identities = DesignerIdentityMap(prefix="designer-surface")
     identities.bind(source, "designer-surface-root")
     identities.bind(actions, "designer-surface-actions")
+    identities.bind(alignment, "designer-surface-alignment")
+    for entry, key in zip(alignment.children, ("alignment-a", "alignment-b", "alignment-c")):
+        identities.bind(entry.component, key)
     return capture_component_tree(source, identities=identities)
 
 

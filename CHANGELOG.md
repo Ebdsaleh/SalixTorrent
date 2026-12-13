@@ -4,6 +4,12 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Ecosystem Extraction — Alignment command presentation (post-v0.5.1 Tranche 16B)
+
+- Add shared Edit > Align to Primary commands with per-direction eligibility, current-state dispatch and existing checked Undo/Redo.
+- Preserve ordinary controls and add a fixed-position three-button alignment example; use existing menu hosts and preview refresh.
+- Add seven semantic/simulated-menu regressions and one live Tkinter geometry/menu regression; expected discovery 1063. Native Dear PyGui and Windows acceptance remain outstanding.
+
 ### Ecosystem Extraction — Atomic positioned-sibling alignment (post-v0.5.1 Tranche 16A)
 
 - Align compatible fixed positioned siblings to the primary using parent-local logical geometry, preserving stable IDs, order, margins and dimensions.

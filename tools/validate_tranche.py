@@ -21,7 +21,7 @@ from typing import Iterable, Sequence, TextIO
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DISCOVERY_TEST_COUNT = 1055
+DISCOVERY_TEST_COUNT = 1063
 
 
 @dataclass(frozen=True)
@@ -34,7 +34,7 @@ class ValidationCommand:
 
 
 def validation_commands(python_executable: str | Path) -> tuple[ValidationCommand, ...]:
-    """Return the ordered post-v0.5.1 Tranche-16A validation sequence."""
+    """Return the ordered post-v0.5.1 Tranche-16B validation sequence."""
 
     python = str(python_executable)
     return (
@@ -127,9 +127,9 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
             expected_test_count=8,
         ),
         ValidationCommand(
-            "Post-v0.5.1 Tranche 16A semantic alignment",
+            "Post-v0.5.1 Tranches 16A and 16B alignment semantics and command routing",
             (python, "-m", "unittest", "tests.presentation.test_designer_alignment", "-v"),
-            expected_test_count=14,
+            expected_test_count=21,
         ),
         ValidationCommand(
             "Torrent detail-menu routing regression",
@@ -179,7 +179,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
                 "tests.packaging.test_tranche_validation",
                 "-v",
             ),
-            expected_test_count=439,
+            expected_test_count=446,
         ),
         ValidationCommand(
             "GUI component regression",
@@ -189,7 +189,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
         ValidationCommand(
             "Tkinter live backend regression",
             (python, "-m", "unittest", "tests.presentation.test_tkinter_backend", "-v"),
-            expected_test_count=50,
+            expected_test_count=51,
         ),
         ValidationCommand(
             "Localization extraction check",

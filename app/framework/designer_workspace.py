@@ -369,6 +369,18 @@ class DesignerWorkspace:
         self._require_open()
         return self._preview.execute(command)
 
+    def can_align_selected(self, alignment: DesignerAlignment) -> bool:
+        """Project whether alignment is valid and changes the current document."""
+
+        if self.closed or self._preview.has_preview_draft:
+            return False
+        snapshot = self.session.snapshot
+        try:
+            candidate = AlignDesignerNodes(self.session.selected_node_ids, alignment).apply(snapshot)
+        except (ValueError, TypeError, KeyError, IndexError):
+            return False
+        return candidate != snapshot
+
     def align_selected(self, alignment: DesignerAlignment) -> bool:
         """Align the current stable selection through one checked preview edit."""
 
