@@ -24,6 +24,7 @@ from typing import Mapping
 from .designer_selection import DesignerSelectionMode
 from .components.renderer import ComponentRenderer
 from .designer import DesignerNode, DesignerSnapshot
+from .designer_alignment import AlignDesignerNodes, DesignerAlignment
 from .designer_clipboard import DesignerClipboardPayload
 from .designer_editing import DesignerEditSession
 from .designer_hierarchy import DesignerHierarchyRow
@@ -367,6 +368,14 @@ class DesignerWorkspace:
 
         self._require_open()
         return self._preview.execute(command)
+
+    def align_selected(self, alignment: DesignerAlignment) -> bool:
+        """Align the current stable selection through one checked preview edit."""
+
+        self._require_open()
+        if self._preview.has_preview_draft:
+            raise ValueError("finish the active preview draft before alignment")
+        return self.execute(AlignDesignerNodes(self.session.selected_node_ids, alignment))
 
     # Structural insertion --------------------------------------------------
     def insert_child(

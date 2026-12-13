@@ -4,6 +4,12 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Ecosystem Extraction — Atomic positioned-sibling alignment (post-v0.5.1 Tranche 16A)
+
+- Align compatible fixed positioned siblings to the primary using parent-local logical geometry, preserving stable IDs, order, margins and dimensions.
+- Commit one checked history transaction; reject incompatible or negative placements and active drafts, with no-op neutrality.
+- Add fourteen semantic regressions and copied-framework coverage; expected discovery 1055. Alignment command presentation and native acceptance remain outstanding.
+
 ### Ecosystem Extraction — Interactive Dear PyGui multi-selection (post-v0.5.1 Tranche 15B3)
 
 - Route hierarchy and preview modifier selection with primary/secondary feedback, clipped cached outlines and group-origin drag guards.

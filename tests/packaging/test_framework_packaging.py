@@ -215,6 +215,7 @@ class FrameworkPackagingTests(unittest.TestCase):
                 )
                 from portable_framework.designer_selection import DesignerSelectionModel
                 from portable_framework.designer_workspace import DesignerWorkspace
+                from portable_framework.designer_alignment import AlignDesignerNodes
                 from portable_framework.designer_shell import (
                     DESIGNER_COPY_COMMAND,
                     DESIGNER_DUPLICATE_COMMAND,
@@ -706,6 +707,11 @@ class FrameworkPackagingTests(unittest.TestCase):
                     positioned(Button("Base", layout=ControlLayout(width=80, height=24)), x=10, y=10),
                     overlay(Button("Overlay", layout=ControlLayout(width=60, height=20)), x=300, y=200),
                 ), layout=ControlLayout(width=120, height=60))
+                alignment_snapshot = capture_component_tree(overlay_panel)
+                alignment_ids = tuple(child.node.node_id for child in alignment_snapshot.root.children)
+                aligned = AlignDesignerNodes(alignment_ids, "left").apply(alignment_snapshot)
+                assert aligned.root.children[0].metadata["placement"]["x"] == 300
+                assert alignment_snapshot.root.children[0].metadata["placement"]["x"] == 10
                 anchor_metadata = anchored(
                     Button("Pinned", layout=ControlLayout(width=80, height=24)),
                     horizontal=AxisAnchor.END,
