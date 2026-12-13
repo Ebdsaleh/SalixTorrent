@@ -185,6 +185,31 @@ class DearPyGuiDesignerComponentPaletteHost:
                     raise
                 return
             self._trace("unmatched_press", x=x, y=y, handles=samples)
+            if (self._diagnostics is not None and samples
+                    and not metadata.get("geometry_chain_logged")
+                    and all(bounds is None for _item, _key, bounds in samples)):
+                # Report one actual ancestor chain if native clipping is still
+                # unexpectedly empty; never spam each subsequent mouse press.
+                metadata["geometry_chain_logged"] = True
+                chain = []
+                seen = set()
+                current = samples[0][0]
+                while current is not None and current not in seen and len(chain) < 16:
+                    seen.add(current)
+                    try:
+                        info = dpg.get_item_info(current)
+                        lo = dpg.get_item_rect_min(current)
+                        hi = dpg.get_item_rect_max(current)
+                        shown = dpg.is_item_shown(current)
+                        chain.append((current, info.get("type"), lo, hi, shown))
+                        if current == binding.panel:
+                            break
+                        current = dpg.get_item_parent(current)
+                    except (AttributeError, TypeError, ValueError,
+                            RuntimeError, SystemError, KeyError) as exc:
+                        chain.append((current, "error", repr(exc)))
+                        break
+                self._trace("geometry_chain", items=chain)
 
         def motion(*_):
             if drag.token is None:

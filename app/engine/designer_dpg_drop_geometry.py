@@ -30,11 +30,28 @@ def visible_or_shown(dpg, item):
         return True
 
 
-def clipped_rect(dpg, item, mount):
-    """Require a live visible item and a verified native ancestry to the mount.
+def _clips_descendants(dpg, item):
+    """Only actual clip regions, not header/flow widgets, bound child geometry.
 
-    Non-rectangular structural wrappers are allowed, but the target and mount
-    must have positive bounds. Every measurable ancestor clips the target.
+    Dear PyGui reports a collapsing header's *header strip* and sometimes
+    only a group's own layout rectangle in its item state. Neither rectangle
+    is a child clipping boundary. Unknown types retain conservative clipping.
+    """
+    get_info = getattr(dpg, "get_item_info", None)
+    if get_info is None:
+        return True  # Older/simulated adapters retain conservative policy.
+    try:
+        item_type = str(get_info(item).get("type", "")).rsplit("::", 1)[-1]
+    except (AttributeError, TypeError, ValueError, RuntimeError, SystemError, KeyError):
+        return True
+    return item_type not in {"mvGroup", "mvCollapsingHeader"}
+
+
+def clipped_rect(dpg, item, mount):
+    """Require live, shown ancestors and positive viewport-clipped geometry.
+
+    Item and mount must have measured rectangles. Real scroll/child windows
+    clip descendants; grouping and collapsing-header caption rectangles do not.
     """
     seen = set()
     bounds = None
@@ -44,7 +61,8 @@ def clipped_rect(dpg, item, mount):
             seen.add(current)
             if not dpg.does_item_exist(current) or not dpg.is_item_shown(current):
                 return None
-            rect = _rect(dpg, current)
+            clips = current in (item, mount) or _clips_descendants(dpg, current)
+            rect = _rect(dpg, current) if clips else None
             if current in (item, mount) and rect is None:
                 return None
             if current == item and not visible_or_shown(dpg, current):

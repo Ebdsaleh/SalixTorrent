@@ -4,6 +4,12 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Dear PyGui palette header/flow geometry correction (post-v0.5.1 T16B-R4)
+
+- Do not intersect component Drag handle rectangles with non-clipping collapsing-header or group caption/layout rectangles; still enforce native visibility, ancestry, actual scroll-window/mount clipping and native hover.
+- Include two regressions for a handle below its header strip, one checked palette insertion, and strict hidden/scroll clipping. If native bounds remain absent, opt-in diagnostics capture one ancestry chain for investigation. Expected palette 21, designer/relocation 456, full discovery 1073. Native acceptance still required.
+
+
 ### Repo-native Dear PyGui drag diagnostics (post-v0.5.1 T16B-R3 diagnostic workflow)
 
 - Add opt-in `--drag-diagnostics` to the existing designer example; native hierarchy and palette adapters report press, rejection, target, and commit decisions to ordinary stdout. No standalone scripts, user-installed patches, or altered semantic policy.

@@ -3,7 +3,7 @@ import unittest
 from dataclasses import replace
 
 from app.engine.designer_component_palette_hosts.dearpygui import DearPyGuiDesignerComponentPaletteHost
-from app.engine.designer_dpg_drop_geometry import clipped_rect
+from app.engine.designer_dpg_drop_geometry import clipped_rect, contains
 from app.engine.designer_palette_preview_drag import PalettePreviewDrag
 from app.engine.designer_preview_pointer_arbiter import DearPyGuiDesignerPreviewPointerArbiter
 from app.engine.designer_preview_resize_hosts.dearpygui import DearPyGuiDesignerPreviewResizeHost
@@ -143,6 +143,59 @@ class DPGPaletteDragTests(unittest.TestCase):
         self.assertIn("palette_drag.committed", names)
         self.assertIn("palette_drag.release", names)
         self.assertEqual(1, self.workspace.session.undo_depth)
+
+    def test_native_palette_header_and_group_are_not_child_clip_regions(self):
+        # The real DPG palette nests every Drag handle below a collapsing
+        # header and group. Their native rects can end at the caption row,
+        # even while the child button is visible below it.
+        group = self.dpg.parents[self.handle]
+        header = self.dpg.parents[group]
+        body = self.dpg.parents[header]
+        self.assertEqual(self.binding.panel, self.dpg.parents[body])
+        self.dpg.rects[self.handle] = ((5, 40), (48, 60))
+        self.dpg.rects[group] = ((0, 25), (90, 30))
+        self.dpg.rects[header] = ((0, 0), (90, 20))
+        self.dpg.rects[body] = ((0, 0), (90, 100))
+        self.dpg.get_item_info = lambda item: {
+            "type": ("mvAppItemType::mvCollapsingHeader" if item == header
+                     else "mvAppItemType::mvGroup" if item in (group, body)
+                     else "mvAppItemType::mvChildWindow")
+        }
+        self.assertEqual((5, 40, 48, 60),
+                         clipped_rect(self.dpg, self.handle, self.binding.panel))
+        self.dpg.mouse = (10, 50)
+        self.dpg.hovered = {self.handle}
+        self.dpg.clicks[-1]()
+        self.assertIsNotNone(self.drag.token)
+        self.move()
+        self.release()
+        self.assertEqual(1, self.workspace.session.undo_depth)
+        self.assertEqual(1, len(self.inserts))
+        self.assertFalse(self.arbiter.palette_dragging)
+
+    def test_palette_nonclipping_wrappers_preserve_actual_scroll_and_hidden_guards(self):
+        group = self.dpg.parents[self.handle]
+        header = self.dpg.parents[group]
+        scroll = self.dpg.item(header)
+        self.dpg.parents[group] = scroll
+        self.dpg.rects[self.handle] = ((5, 40), (48, 60))
+        self.dpg.rects[header] = ((0, 0), (90, 20))
+        self.dpg.rects[group] = ((0, 25), (90, 30))
+        self.dpg.rects[scroll] = ((0, 35), (30, 50))
+        self.dpg.get_item_info = lambda item: {
+            "type": ("mvAppItemType::mvCollapsingHeader" if item == header
+                     else "mvAppItemType::mvGroup" if item == group
+                     else "mvAppItemType::mvChildWindow")
+        }
+        bounds = clipped_rect(self.dpg, self.handle, self.binding.panel)
+        self.assertEqual((5, 40, 30, 50), bounds)
+        self.assertTrue(contains(bounds, 20, 45))
+        self.assertFalse(contains(bounds, 40, 45))
+        self.dpg.hidden.add(header)
+        self.assertIsNone(clipped_rect(self.dpg, self.handle, self.binding.panel))
+        self.dpg.hidden.clear()
+        self.dpg.invisible.add(self.handle)
+        self.assertIsNone(clipped_rect(self.dpg, self.handle, self.binding.panel))
 
     def test_clipped_exact_deepest_target(self):
         self.assertEqual("leaf", self.selection.drop_target(self.preview, 190, 30))
