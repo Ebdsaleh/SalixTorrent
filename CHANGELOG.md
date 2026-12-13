@@ -4,6 +4,11 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Dear PyGui native visibility correction (post-v0.5.1 T16B-R1)
+
+- Avoid idle palette visibility queries and tolerate the optional native visible state field while retaining shown-state and clipped-geometry checks.
+- Add four regressions for sparse native state, idle callbacks and cancellation. Native retest remains required.
+
 ### Ecosystem Extraction — Alignment command presentation (post-v0.5.1 Tranche 16B)
 
 - Add shared Edit > Align to Primary commands with per-direction eligibility, current-state dispatch and existing checked Undo/Redo.

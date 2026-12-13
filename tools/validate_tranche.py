@@ -21,7 +21,7 @@ from typing import Iterable, Sequence, TextIO
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DISCOVERY_TEST_COUNT = 1063
+DISCOVERY_TEST_COUNT = 1067
 
 
 @dataclass(frozen=True)
@@ -34,7 +34,7 @@ class ValidationCommand:
 
 
 def validation_commands(python_executable: str | Path) -> tuple[ValidationCommand, ...]:
-    """Return the ordered post-v0.5.1 Tranche-16B validation sequence."""
+    """Return the ordered post-v0.5.1 Tranche-16B corrective validation sequence."""
 
     python = str(python_executable)
     return (
@@ -114,7 +114,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
         ValidationCommand(
             "Post-v0.5.1 Tranche 14B2 simulated Dear PyGui palette routing",
             (python, "-m", "unittest", "tests.presentation.test_designer_dpg_palette_drag", "-v"),
-            expected_test_count=14,
+            expected_test_count=18,
         ),
         ValidationCommand(
             "Post-v0.5.1 Tranches 15A and 15B1 multi-selection semantics and presentation policy",
@@ -179,7 +179,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
                 "tests.packaging.test_tranche_validation",
                 "-v",
             ),
-            expected_test_count=446,
+            expected_test_count=450,
         ),
         ValidationCommand(
             "GUI component regression",

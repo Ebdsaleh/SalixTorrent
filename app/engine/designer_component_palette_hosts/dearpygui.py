@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.engine.designer_dpg_drop_geometry import clipped_rect, contains
+from app.engine.designer_dpg_drop_geometry import clipped_rect, contains, visible_or_shown
 from app.framework.designer_component_palette import (
     DesignerComponentPaletteBinding,
     DesignerComponentPaletteState,
@@ -133,7 +133,7 @@ class DearPyGuiDesignerComponentPaletteHost:
         def live():
             if metadata.get("drag") is not drag:
                 return False
-            if not self.exists(binding) or not dpg.is_item_visible(binding.panel):
+            if not self.exists(binding) or not visible_or_shown(dpg, binding.panel):
                 self._cancel_drag(binding)
                 return False
             return True
@@ -165,7 +165,7 @@ class DearPyGuiDesignerComponentPaletteHost:
                 return
 
         def motion(*_):
-            if not live() or drag.token is None:
+            if drag.token is None or not live():
                 return
             try:
                 drag.motion(*position())
@@ -177,7 +177,7 @@ class DearPyGuiDesignerComponentPaletteHost:
             if metadata.get("drag") is not drag:
                 return
             try:
-                if live() and drag.token is not None:
+                if drag.token is not None and live():
                     drag.release(*position())
             finally:
                 self._cancel_drag(binding, release_pointer=True)

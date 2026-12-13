@@ -26,6 +26,7 @@ class SimulatedDPG(_FakeDearPyGui):
         super().__init__()
         self.parents, self.buttons = {}, {}
         self.hidden, self.invisible = set(), set()
+        self.missing_visibility, self.visibility_queries = set(), []
         self.clicks, self.escapes = [], []
 
     def item(self, parent=None, **kwargs):
@@ -50,6 +51,9 @@ class SimulatedDPG(_FakeDearPyGui):
         return item not in self.hidden
 
     def is_item_visible(self, item):
+        self.visibility_queries.append(item)
+        if item in self.missing_visibility:
+            raise KeyError("visible")
         return item not in self.invisible
 
     def delete_item(self, item, children_only=False):
@@ -265,6 +269,48 @@ class DPGPaletteDragTests(unittest.TestCase):
         self.dpg.clicks[-1]()
         self.release()
         self.assertFalse(self.dpg.does_item_exist(registry))
+        self.assertFalse(self.arbiter.palette_dragging)
+        self.assertEqual([], self.inserts)
+
+    def test_idle_motion_and_release_do_not_query_palette_visibility(self):
+        self.dpg.missing_visibility.add(self.binding.panel)
+        self.dpg.visibility_queries.clear()
+        self.move()
+        self.release()
+        self.assertNotIn(self.binding.panel, self.dpg.visibility_queries)
+        self.assertFalse(self.arbiter.palette_dragging)
+        self.assertEqual([], self.inserts)
+
+    def test_missing_native_panel_visibility_allows_checked_drag(self):
+        self.dpg.missing_visibility.add(self.binding.panel)
+        self.press()
+        self.assertIsNotNone(self.drag.token)
+        self.move()
+        self.release()
+        self.assertEqual(1, len(self.inserts))
+        self.assertEqual(1, self.workspace.session.undo_depth)
+        self.assertFalse(self.arbiter.palette_dragging)
+
+    def test_missing_mount_visibility_retains_clipping_and_explicit_hidden_rejection(self):
+        self.dpg.missing_visibility.update((self.mount, self.leaf_item))
+        self.assertEqual((160, 20, 200, 50), clipped_rect(self.dpg, self.leaf_item, self.mount))
+        self.assertIsNone(self.selection.drop_target(self.preview, 205, 30))
+        self.dpg.hidden.add(self.mount)
+        self.assertIsNone(clipped_rect(self.dpg, self.leaf_item, self.mount))
+        self.dpg.hidden.clear()
+        self.dpg.missing_visibility.remove(self.leaf_item)
+        self.dpg.invisible.add(self.leaf_item)
+        self.assertIsNone(clipped_rect(self.dpg, self.leaf_item, self.mount))
+
+    def test_missing_visibility_does_not_override_hidden_palette(self):
+        self.dpg.missing_visibility.add(self.binding.panel)
+        self.press()
+        self.move()
+        self.dpg.hidden.add(self.binding.panel)
+        self.move()
+        self.assertIsNone(self.drag.token)
+        self.assertTrue(self.arbiter.palette_dragging)
+        self.release()
         self.assertFalse(self.arbiter.palette_dragging)
         self.assertEqual([], self.inserts)
 

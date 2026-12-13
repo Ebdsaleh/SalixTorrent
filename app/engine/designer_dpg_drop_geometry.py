@@ -1,4 +1,4 @@
-"""Viewport-space, clipped Dear PyGui hit testing for palette drag only."""
+"""Viewport-space, clipped Dear PyGui designer geometry."""
 from math import isfinite
 
 
@@ -11,6 +11,23 @@ def _rect(dpg, item):
     except (TypeError, ValueError, RuntimeError, SystemError, KeyError):
         pass
     return None
+
+
+def visible_or_shown(dpg, item):
+    """Some native containers omit the optional visible state field.
+
+    An explicitly hidden item is never eligible. Missing visibility is not
+    itself a hidden-state signal; hit testing must still prove positive,
+    clipped geometry and ancestry, and palette presses require native hover.
+    """
+    if not dpg.does_item_exist(item) or not dpg.is_item_shown(item):
+        return False
+    try:
+        return bool(dpg.is_item_visible(item))
+    except KeyError as exc:
+        if exc.args != ("visible",):
+            raise
+        return True
 
 
 def clipped_rect(dpg, item, mount):
@@ -30,7 +47,7 @@ def clipped_rect(dpg, item, mount):
             rect = _rect(dpg, current)
             if current in (item, mount) and rect is None:
                 return None
-            if current == item and not dpg.is_item_visible(current):
+            if current == item and not visible_or_shown(dpg, current):
                 return None
             if rect is not None:
                 bounds = rect if bounds is None else (
@@ -40,7 +57,7 @@ def clipped_rect(dpg, item, mount):
                 if bounds[0] >= bounds[2] or bounds[1] >= bounds[3]:
                     return None
             if current == mount:
-                return bounds if dpg.is_item_visible(mount) else None
+                return bounds if visible_or_shown(dpg, mount) else None
             current = dpg.get_item_parent(current)
     except (TypeError, ValueError, RuntimeError, SystemError, KeyError):
         pass
