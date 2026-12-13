@@ -4,6 +4,11 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Repo-native Dear PyGui drag diagnostics (post-v0.5.1 T16B-R3 diagnostic workflow)
+
+- Add opt-in `--drag-diagnostics` to the existing designer example; native hierarchy and palette adapters report press, rejection, target, and commit decisions to ordinary stdout. No standalone scripts, user-installed patches, or altered semantic policy.
+- Add two simulated diagnostic regressions; expected gates palette 19, multi-selection 11, designer/relocation 454, full discovery 1071. Native drag failures remain unaccepted pending evidence.
+
 ### Dear PyGui hierarchy drop destination correction (post-v0.5.1 T16B-R2)
 
 - Resolve Before, After and Into from the current registered native sender, even when callback user data is absent; reject unknown senders and retain generation, press, modifier and group guards.

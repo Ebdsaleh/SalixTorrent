@@ -21,7 +21,7 @@ from typing import Iterable, Sequence, TextIO
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DISCOVERY_TEST_COUNT = 1069
+DISCOVERY_TEST_COUNT = 1071
 
 
 @dataclass(frozen=True)
@@ -114,7 +114,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
         ValidationCommand(
             "Post-v0.5.1 Tranche 14B2 simulated Dear PyGui palette routing",
             (python, "-m", "unittest", "tests.presentation.test_designer_dpg_palette_drag", "-v"),
-            expected_test_count=18,
+            expected_test_count=19,
         ),
         ValidationCommand(
             "Post-v0.5.1 Tranches 15A and 15B1 multi-selection semantics and presentation policy",
@@ -124,7 +124,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
         ValidationCommand(
             "Post-v0.5.1 Tranche 15B3 simulated Dear PyGui multi-selection",
             (python, "-m", "unittest", "tests.presentation.test_designer_dpg_multi_selection", "-v"),
-            expected_test_count=10,
+            expected_test_count=11,
         ),
         ValidationCommand(
             "Post-v0.5.1 Tranches 16A and 16B alignment semantics and command routing",
@@ -179,7 +179,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
                 "tests.packaging.test_tranche_validation",
                 "-v",
             ),
-            expected_test_count=452,
+            expected_test_count=454,
         ),
         ValidationCommand(
             "GUI component regression",
@@ -324,6 +324,8 @@ def run_validation(report_path: Path) -> int:
         _write_line(report, r"  python examples\ecosystem_blank_app.py --ui-backend tkinter")
         _write_line(report, "Designer shell + palette + placement + structural commands/shortcuts + preview sizing + pointer resize + numeric scrub/reset + live scrub preview + independent child sizing + hierarchy drag/reparent + inspector + clickable preview Dear PyGui smoke:")
         _write_line(report, r"  python examples\ecosystem_designer_shell.py --ui-backend dearpygui")
+        _write_line(report, "Optional repo-native Dear PyGui drag diagnostic (stdout/stderr):")
+        _write_line(report, r"  python examples\ecosystem_designer_shell.py --ui-backend dearpygui --drag-diagnostics")
         _write_line(report, "Designer shell + palette + placement + structural commands/shortcuts + preview sizing + pointer resize + numeric scrub/reset + live scrub preview + independent child sizing + hierarchy drag/reparent + inspector + clickable preview Tkinter smoke:")
         _write_line(report, r"  python examples\ecosystem_designer_shell.py --ui-backend tkinter")
         _write_line(report, "SalixTorrent Dear PyGui smoke:")

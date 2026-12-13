@@ -129,6 +129,21 @@ class DPGPaletteDragTests(unittest.TestCase):
         for callback in self.dpg.mouse_release:
             callback()
 
+    def test_repo_native_drag_diagnostics_trace_press_motion_and_commit(self):
+        events = []
+        self.host._diagnostics = lambda event, **fields: events.append((event, fields))
+        self.drag._diagnostics = lambda event, **fields: events.append((event, fields))
+        self.press()
+        self.move()
+        self.release()
+        names = [event for event, _fields in events]
+        self.assertIn("palette.press", names)
+        self.assertIn("palette_drag.plan", names)
+        self.assertIn("palette_drag.motion", names)
+        self.assertIn("palette_drag.committed", names)
+        self.assertIn("palette_drag.release", names)
+        self.assertEqual(1, self.workspace.session.undo_depth)
+
     def test_clipped_exact_deepest_target(self):
         self.assertEqual("leaf", self.selection.drop_target(self.preview, 190, 30))
         self.assertIsNone(self.selection.drop_target(self.preview, 205, 30))

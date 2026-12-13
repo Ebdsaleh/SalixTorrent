@@ -58,6 +58,7 @@ class TrancheValidationScriptTests(unittest.TestCase):
         self.assertIn("tests.presentation.test_designer_shell_menu", self.runner_source)
         self.assertIn("tests.presentation.test_tkinter_backend", self.runner_source)
         self.assertIn("examples\\ecosystem_designer_shell.py", self.runner_source)
+        self.assertIn("--drag-diagnostics", self.runner_source)
         self.assertIn("tools/localization/build_locales.py", self.runner_source)
         self.assertIn('"discover", "-s", "tests", "-t", "."', self.runner_source)
         self.assertIn('"-m", "unittest", "discover"', self.runner_source)
@@ -65,7 +66,7 @@ class TrancheValidationScriptTests(unittest.TestCase):
         self.assertIn('"compileall", "-q", "app", "tests", "examples"', self.runner_source)
         self.assertIn('("git", "rev-parse", "origin/dev")', self.runner_source)
         self.assertIn('("git", "diff", "--check")', self.runner_source)
-        self.assertIn("DISCOVERY_TEST_COUNT = 1069", self.runner_source)
+        self.assertIn("DISCOVERY_TEST_COUNT = 1071", self.runner_source)
         self.assertIn("TRANCHE VALIDATION PASSED", self.runner_source)
         self.assertIn("TRANCHE VALIDATION FAILED", self.runner_source)
 

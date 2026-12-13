@@ -76,7 +76,17 @@ def _designer_snapshot():
     return capture_component_tree(source, identities=identities)
 
 
-def _run(backend_name: str, *, smoke_seconds: float = 0.0) -> int:
+def _run(backend_name: str, *, smoke_seconds: float = 0.0,
+         drag_diagnostics: bool = False) -> int:
+    if drag_diagnostics and backend_name != "dearpygui":
+        raise ValueError("drag diagnostics are available only for Dear PyGui")
+
+    def report_drag(event, **fields):
+        if drag_diagnostics:
+            details = " ".join(f"{key}={value!r}" for key, value in fields.items())
+            print(f"[SalixDesignerDrag] {event} {details}", flush=True)
+
+    report_drag("start", backend=backend_name)
     spec = ApplicationSpec(
         "EcosystemDesignerShell",
         title="Ecosystem Designer Shell",
@@ -235,9 +245,14 @@ def _run(backend_name: str, *, smoke_seconds: float = 0.0) -> int:
         )
 
         preview_pointer_arbiter = DearPyGuiDesignerPreviewPointerArbiter()
-        palette_host = DearPyGuiDesignerComponentPaletteHost(height=150, pointer_arbiter=preview_pointer_arbiter)
+        palette_host = DearPyGuiDesignerComponentPaletteHost(
+            height=150, pointer_arbiter=preview_pointer_arbiter,
+            diagnostics=report_drag if drag_diagnostics else None,
+        )
         placement_host = DearPyGuiDesignerComponentPlacementHost(height=195)
-        hierarchy_host = DearPyGuiDesignerHierarchyPanelHost(height=120)
+        hierarchy_host = DearPyGuiDesignerHierarchyPanelHost(
+            height=120, diagnostics=report_drag if drag_diagnostics else None,
+        )
         inspector_host = DearPyGuiDesignerInspectorPanelHost(height=500)
         preview_selection_host = DearPyGuiDesignerPreviewSelectionHost(
             pointer_arbiter=preview_pointer_arbiter
@@ -461,6 +476,7 @@ def _run(backend_name: str, *, smoke_seconds: float = 0.0) -> int:
             highlight=lambda node_id: preview_selection_host.highlight_drop(preview_selection.binding, node_id),
             on_insert=on_drop_insert,
             on_error=on_placement_error,
+            diagnostics=report_drag if drag_diagnostics else None,
         )
         palette_host.enable_drag(palette.binding, palette_drag)
         holder["palette_drag"] = palette_drag
@@ -554,8 +570,15 @@ def main(argv=None) -> int:
         default=0.0,
         help="automatically close after the requested graphical smoke duration",
     )
+    parser.add_argument(
+        "--drag-diagnostics",
+        action="store_true",
+        help="trace native Dear PyGui designer drag decisions to stdout",
+    )
     args = parser.parse_args(argv)
-    return _run(args.ui_backend, smoke_seconds=max(0.0, args.smoke_seconds))
+    return _run(args.ui_backend,
+                smoke_seconds=max(0.0, args.smoke_seconds),
+                drag_diagnostics=args.drag_diagnostics)
 
 
 if __name__ == "__main__":

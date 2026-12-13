@@ -12,11 +12,19 @@ from app.framework.designer_component_palette import (
 class DearPyGuiDesignerComponentPaletteHost:
     """Render catalog entries as grouped disposable Dear PyGui tool buttons."""
 
-    def __init__(self, *, height: int = 190, pointer_arbiter=None):
+    def __init__(self, *, height: int = 190, pointer_arbiter=None,
+                 diagnostics=None):
         self.height = max(100, int(height))
         self.pointer_arbiter = pointer_arbiter
+        if diagnostics is not None and not callable(diagnostics):
+            raise TypeError("palette drag diagnostics must be callable")
+        self._diagnostics = diagnostics
         self._drag = None
         self._drag_binding = None
+
+    def _trace(self, event: str, **fields):
+        if self._diagnostics is not None:
+            self._diagnostics("palette." + event, **fields)
 
     @staticmethod
     def _dpg():
@@ -41,6 +49,7 @@ class DearPyGuiDesignerComponentPaletteHost:
 
         self._cancel_drag(binding)
         metadata["drag_items"] = {}
+        metadata.pop("idle_motion_logged", None)
         metadata["state"] = state
         dpg.delete_item(body, children_only=True)
         binding.items.clear()
@@ -132,8 +141,10 @@ class DearPyGuiDesignerComponentPaletteHost:
 
         def live():
             if metadata.get("drag") is not drag:
+                self._trace("inactive_binding")
                 return False
             if not self.exists(binding) or not visible_or_shown(dpg, binding.panel):
+                self._trace("invisible_panel", panel=binding.panel)
                 self._cancel_drag(binding)
                 return False
             return True
@@ -147,25 +158,42 @@ class DearPyGuiDesignerComponentPaletteHost:
             if metadata["state"].closed:
                 return
             x, y = position()
+            samples = []
             for item, key in metadata["drag_items"].items():
-                if not contains(clipped_rect(dpg, item, binding.panel), x, y):
+                bounds = clipped_rect(dpg, item, binding.panel)
+                if self._diagnostics is not None:
+                    samples.append((item, key, bounds))
+                if not contains(bounds, x, y):
                     continue
                 if not dpg.is_item_hovered(item):
+                    self._trace("not_hovered", item=item, key=key, bounds=bounds,
+                                x=x, y=y)
                     continue
                 if self.pointer_arbiter is not None:
                     if not self.pointer_arbiter.begin_palette_drag():
+                        self._trace("pointer_denied", item=item, key=key)
                         return
                     metadata["owns_pointer"] = True
                 try:
-                    if not drag.press(key, x, y):
+                    accepted = drag.press(key, x, y)
+                    self._trace("press", item=item, key=key, x=x, y=y,
+                                accepted=accepted)
+                    if not accepted:
                         self._cancel_drag(binding, release_pointer=True)
                 except Exception:
                     self._cancel_drag(binding, release_pointer=True)
                     raise
                 return
+            self._trace("unmatched_press", x=x, y=y, handles=samples)
 
         def motion(*_):
-            if drag.token is None or not live():
+            if drag.token is None:
+                if (self._diagnostics is not None
+                        and not metadata.get("idle_motion_logged")):
+                    metadata["idle_motion_logged"] = True
+                    self._trace("idle_motion")
+                return
+            if not live():
                 return
             try:
                 drag.motion(*position())
@@ -176,6 +204,8 @@ class DearPyGuiDesignerComponentPaletteHost:
         def release(*_):
             if metadata.get("drag") is not drag:
                 return
+            self._trace("mouse_release", token=drag.token,
+                        owns_pointer=metadata.get("owns_pointer", False))
             try:
                 if drag.token is not None and live():
                     drag.release(*position())
@@ -183,6 +213,7 @@ class DearPyGuiDesignerComponentPaletteHost:
                 self._cancel_drag(binding, release_pointer=True)
 
         def cancel(*_):
+            self._trace("escape", token=drag.token)
             # Selection/resize still observe held-button events. Keep ownership
             # until release even after cancelling the semantic drag.
             self._cancel_drag(binding)

@@ -10,8 +10,15 @@ from app.framework.designer_hierarchy_panel import DesignerHierarchyPanelBinding
 class DearPyGuiDesignerHierarchyPanelHost:
     """Render visible hierarchy rows as disposable Dear PyGui presentation items."""
 
-    def __init__(self, *, height: int = 260):
+    def __init__(self, *, height: int = 260, diagnostics=None):
         self.height = max(80, int(height))
+        if diagnostics is not None and not callable(diagnostics):
+            raise TypeError("hierarchy drag diagnostics must be callable")
+        self._diagnostics = diagnostics
+
+    def _trace(self, event: str, **fields):
+        if self._diagnostics is not None:
+            self._diagnostics("hierarchy." + event, **fields)
 
     @staticmethod
     def _dpg():
@@ -42,6 +49,8 @@ class DearPyGuiDesignerHierarchyPanelHost:
         metadata["press"] = None
         group_selected = sum(row.selection_member for row in rows) > 1
         guard = metadata.get("can_start_drag", lambda: not group_selected)
+        self._trace("rebuild", generation=generation, rows=len(rows),
+                    members=sum(row.selection_member for row in rows))
 
         def current():
             return self.exists(binding) and metadata.get("generation") == generation
@@ -51,22 +60,40 @@ class DearPyGuiDesignerHierarchyPanelHost:
                 return
             press = metadata.pop("press", None)
             mode = press[1] if press and press[0] == node_id else selection_mode(dpg)
+            self._trace("select", node=node_id, mode=mode, press=press,
+                        generation=generation)
             dispatch_selection(on_select, node_id, mode)
 
         def drop(sender, source_id, _user_data=None):
             if not current() or not dpg.does_item_exist(sender):
+                self._trace("drop_rejected", reason="stale_or_missing_sender",
+                            sender=sender, source=source_id, generation=generation)
                 return
             press = metadata.pop("press", None)
             target = drop_targets.get(sender)
-            if target is None or press != (source_id, "replace", True) or not guard():
+            if target is None:
+                self._trace("drop_rejected", reason="unregistered_sender",
+                            sender=sender, source=source_id, press=press)
+                return
+            if press != (source_id, "replace", True):
+                self._trace("drop_rejected", reason="press_mismatch",
+                            source=source_id, target=target, press=press)
+                return
+            if not guard():
+                self._trace("drop_rejected", reason="selection_group",
+                            source=source_id, target=target)
                 return
             # Native drop callbacks may omit user_data. The current sender
             # owns the destination; the payload supplies only the source ID.
             target_id, position = target
+            self._trace("drop_dispatch", source=source_id, target=target_id,
+                        position=position, generation=generation)
             if position == "into":
-                on_reparent(source_id, target_id)
+                result = on_reparent(source_id, target_id)
             else:
-                on_reparent(source_id, target_id, position)
+                result = on_reparent(source_id, target_id, position)
+            self._trace("drop_result", source=source_id, target=target_id,
+                        position=position, result=result)
 
         for row in rows:
             with dpg.group(parent=body, horizontal=True):
@@ -167,6 +194,8 @@ class DearPyGuiDesignerHierarchyPanelHost:
                     allowed = metadata.get("can_start_drag", lambda: True)()
                     metadata["press"] = (node_id, mode, bool(allowed))
                     break
+            self._trace("mouse_press", press=metadata["press"],
+                        generation=metadata.get("generation"))
 
         dpg.add_mouse_click_handler(button=dpg.mvMouseButton_Left, callback=record_press,
                                     parent=registry)

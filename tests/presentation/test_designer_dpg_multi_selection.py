@@ -160,6 +160,21 @@ class DPGMultiSelectionTests(unittest.TestCase):
         self.workspace.undo()
         self.assertEqual(0, self.workspace.session.undo_depth)
 
+    def test_repo_native_hierarchy_drag_diagnostics_report_dispatch(self):
+        events = []
+        self.hierarchy_host._diagnostics = (
+            lambda event, **fields: events.append((event, fields))
+        )
+        self.press_row("a")
+        target = next(item for item, spec in self.dpg.buttons.items()
+                      if spec.get("user_data") == ("b", "before"))
+        self.dpg.buttons[target]["drop_callback"](target, "a", None)
+        names = [event for event, _fields in events]
+        self.assertIn("hierarchy.mouse_press", names)
+        self.assertIn("hierarchy.drop_dispatch", names)
+        self.assertIn("hierarchy.drop_result", names)
+        self.assertEqual(1, self.workspace.session.undo_depth)
+
     def test_native_drop_without_user_data_resolves_registered_destination(self):
         for position, expected in (
             ("before", ["a", "b", "c"]),
