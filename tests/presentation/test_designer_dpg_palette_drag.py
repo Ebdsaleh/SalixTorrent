@@ -197,6 +197,82 @@ class DPGPaletteDragTests(unittest.TestCase):
         self.dpg.invisible.add(self.handle)
         self.assertIsNone(clipped_rect(self.dpg, self.handle, self.binding.panel))
 
+    def _simulate_sparse_native_mounts(self, *, preview=False):
+        palette_mount = self.binding.panel
+        mounts = {palette_mount, self.mount} if preview else {palette_mount}
+        minimum = self.dpg.get_item_rect_min
+
+        def native_rect_min(item):
+            if item in mounts:
+                raise KeyError("rect_min")
+            return minimum(item)
+
+        self.dpg.get_item_rect_min = native_rect_min
+        self.dpg.get_item_info = lambda item: {
+            "type": ("mvAppItemType::mvChildWindow" if item in mounts
+                     else "mvAppItemType::mvGroup")
+        }
+
+    def test_sparse_native_palette_panel_starts_drag_on_verified_hover(self):
+        self._simulate_sparse_native_mounts()
+        self.assertIsNone(clipped_rect(self.dpg, self.handle, self.binding.panel))
+        self.dpg.hovered = {self.handle}
+        self.assertEqual((5, 5, 48, 25),
+                         clipped_rect(self.dpg, self.handle, self.binding.panel,
+                                      native_hover=True))
+        self.press()
+        self.assertIsNotNone(self.drag.token)
+        self.move()
+        self.assertIsNotNone(self.preview.metadata.get("drop_draw"))
+        self.release()
+        self.assertEqual(1, self.workspace.session.undo_depth)
+        self.assertEqual(1, len(self.inserts))
+        self.assertEqual([], self.errors)
+
+    def test_sparse_mount_fallback_rejects_unhovered_wrong_type_and_hidden(self):
+        self._simulate_sparse_native_mounts()
+        self.assertIsNone(clipped_rect(self.dpg, self.handle, self.binding.panel,
+                                       native_hover=True))
+        self.dpg.hovered = {self.handle}
+        self.dpg.get_item_info = lambda _item: {"type": "mvAppItemType::mvGroup"}
+        self.assertIsNone(clipped_rect(self.dpg, self.handle, self.binding.panel,
+                                       native_hover=True))
+        self._simulate_sparse_native_mounts()
+        self.dpg.hidden.add(self.binding.panel)
+        self.assertIsNone(clipped_rect(self.dpg, self.handle, self.binding.panel,
+                                       native_hover=True))
+        self.dpg.hidden.clear()
+        self.dpg.invisible.add(self.binding.panel)
+        self.assertIsNone(clipped_rect(self.dpg, self.handle, self.binding.panel,
+                                       native_hover=True))
+        self.dpg.invisible.clear()
+        self.dpg.hovered.clear()
+        self.press()
+        self.assertIsNone(self.drag.token)
+        self.assertEqual([], self.inserts)
+        self.assertEqual(0, self.workspace.session.undo_depth)
+
+    def test_sparse_preview_mount_keeps_exact_leaf_rejection_and_valid_commit(self):
+        self._simulate_sparse_native_mounts(preview=True)
+        self.press()
+        self.dpg.hovered = {self.leaf_item}
+        self.move(190, 30)
+        self.assertEqual("leaf", self.selection.drop_target(self.preview, 190, 30))
+        self.assertIsNone(self.preview.metadata.get("drop_draw"))
+        self.release()
+        self.assertEqual([], self.inserts)
+        self.assertEqual(0, self.workspace.session.undo_depth)
+
+        self.press()
+        self.dpg.hovered = {self.root_item}
+        self.move(125, 40)
+        self.assertEqual("root", self.selection.drop_target(self.preview, 125, 40))
+        self.assertIsNotNone(self.preview.metadata.get("drop_draw"))
+        self.release()
+        self.assertEqual(1, len(self.inserts))
+        self.assertEqual(1, self.workspace.session.undo_depth)
+        self.assertEqual([], self.errors)
+
     def test_clipped_exact_deepest_target(self):
         self.assertEqual("leaf", self.selection.drop_target(self.preview, 190, 30))
         self.assertIsNone(self.selection.drop_target(self.preview, 205, 30))

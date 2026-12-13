@@ -47,11 +47,31 @@ def _clips_descendants(dpg, item):
     return item_type not in {"mvGroup", "mvCollapsingHeader"}
 
 
-def clipped_rect(dpg, item, mount):
-    """Require live, shown ancestors and positive viewport-clipped geometry.
+def _sparse_child_window_mount(dpg, mount):
+    """Identify the precise missing native child-window rect_min field.
 
-    Item and mount must have measured rectangles. Real scroll/child windows
-    clip descendants; grouping and collapsing-header caption rectangles do not.
+    Do not interpret zero/invalid geometry, missing rect_max, or unrelated
+    state failures as permission to bypass the enclosing window's clip.
+    """
+    try:
+        kind = str(dpg.get_item_info(mount).get("type", "")).rsplit("::", 1)[-1]
+        if kind != "mvChildWindow":
+            return False
+        dpg.get_item_rect_min(mount)
+    except KeyError as exc:
+        return exc.args == ("rect_min",)
+    except (AttributeError, TypeError, ValueError, RuntimeError, SystemError):
+        pass
+    return False
+
+
+def clipped_rect(dpg, item, mount, *, native_hover=False):
+    """Require measured target, shown ancestry and applicable native clipping.
+
+    Native Dear PyGui child windows can lack the optional rect_min state field.
+    Only an actual native-hovered descendant can tolerate that exact missing
+    mount field, with positive target geometry and known ancestry. Geometry-
+    only callers keep strict rejection. Groups/headers do not clip children.
     """
     seen = set()
     bounds = None
@@ -63,7 +83,13 @@ def clipped_rect(dpg, item, mount):
                 return None
             clips = current in (item, mount) or _clips_descendants(dpg, current)
             rect = _rect(dpg, current) if clips else None
-            if current in (item, mount) and rect is None:
+            if current == mount and rect is None:
+                if (native_hover and bounds is not None
+                        and _sparse_child_window_mount(dpg, mount)
+                        and dpg.is_item_hovered(item)):
+                    return bounds if visible_or_shown(dpg, mount) else None
+                return None
+            if current == item and rect is None:
                 return None
             if current == item and not visible_or_shown(dpg, current):
                 return None

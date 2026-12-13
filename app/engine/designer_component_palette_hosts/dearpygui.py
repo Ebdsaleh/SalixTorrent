@@ -160,12 +160,13 @@ class DearPyGuiDesignerComponentPaletteHost:
             x, y = position()
             samples = []
             for item, key in metadata["drag_items"].items():
-                bounds = clipped_rect(dpg, item, binding.panel)
+                hovered = dpg.is_item_hovered(item)
+                bounds = clipped_rect(dpg, item, binding.panel, native_hover=hovered)
                 if self._diagnostics is not None:
                     samples.append((item, key, bounds))
                 if not contains(bounds, x, y):
                     continue
-                if not dpg.is_item_hovered(item):
+                if not hovered:
                     self._trace("not_hovered", item=item, key=key, bounds=bounds,
                                 x=x, y=y)
                     continue

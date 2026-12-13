@@ -4,6 +4,12 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Sparse Dear PyGui child-window geometry (post-v0.5.1 T16B-R5)
+
+- Allow a narrowly scoped native-hover-confirmed geometry fallback only when an enclosing real Dear PyGui child window omits rect_min. Retain measured target geometry, shown ancestry, actual measurable clipping, checked target planning and rejection of hidden, unhovered or unrelated missing-state cases.
+- Use the same strict hover proof for palette source and preview drop target/highlight, preserving exact deepest-target and invalid-leaf rejection. Add three simulated regressions; expected palette 24, designer/relocation 459, full discovery 1076. Native validation remains required.
+- Carry forward R4 Windows gate failure: canonical discovery passed, plain discovery intermittently failed on the Tkinter exact-target test. Do not conflate this with native Dear PyGui acceptance.
+
 ### Dear PyGui palette header/flow geometry correction (post-v0.5.1 T16B-R4)
 
 - Do not intersect component Drag handle rectangles with non-clipping collapsing-header or group caption/layout rectangles; still enforce native visibility, ancestry, actual scroll-window/mount clipping and native hover.

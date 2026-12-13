@@ -161,7 +161,11 @@ class DearPyGuiDesignerPreviewSelectionHost:
             return None
         dpg = self._dpg()
         for _depth, node_id, item, _selected, _member in binding.metadata["ordered"]:
-            if contains(clipped_rect(dpg, item, binding.surface), x, y):
+            if item is None or not dpg.does_item_exist(item):
+                continue
+            bounds = clipped_rect(dpg, item, binding.surface,
+                                  native_hover=dpg.is_item_hovered(item))
+            if contains(bounds, x, y):
                 return node_id
         return None
 
@@ -175,7 +179,10 @@ class DearPyGuiDesignerPreviewSelectionHost:
             dpg.delete_item(old)
         if node_id is None or not self.exists(binding):
             return
-        bounds = clipped_rect(dpg, binding.targets.get(node_id), binding.surface)
+        item = binding.targets.get(node_id)
+        bounds = (clipped_rect(dpg, item, binding.surface,
+                               native_hover=dpg.is_item_hovered(item))
+                  if item is not None and dpg.does_item_exist(item) else None)
         if bounds is not None:
             metadata["drop_draw"] = dpg.draw_rectangle(
                 bounds[:2], bounds[2:], color=(65, 210, 105, 255), thickness=2.0,
