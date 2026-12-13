@@ -160,6 +160,45 @@ class DPGMultiSelectionTests(unittest.TestCase):
         self.workspace.undo()
         self.assertEqual(0, self.workspace.session.undo_depth)
 
+    def test_native_drop_without_user_data_resolves_registered_destination(self):
+        for position, expected in (
+            ("before", ["a", "b", "c"]),
+            ("after", ["b", "a", "c"]),
+            ("into", ["b", "c", "a"]),
+        ):
+            with self.subTest(position=position):
+                self.press_row("a")
+                if position == "into":
+                    target = self.hb.rows["inner"]
+                else:
+                    target = next(item for item, spec in self.dpg.buttons.items()
+                                  if spec.get("user_data") == ("b", position))
+                callback = self.dpg.buttons[target]["drop_callback"]
+                callback(target, "a", None)
+                self.assertEqual(expected, [child.node.node_id for child in
+                                            self.workspace.session.node("inner").children])
+                self.assertEqual(1, self.workspace.session.undo_depth)
+                callback(target, "a", None)
+                self.assertEqual(1, self.workspace.session.undo_depth)
+                self.assertTrue(self.workspace.undo())
+                self.hierarchy.refresh()
+
+    def test_native_drop_ignores_callback_user_data_and_rejects_foreign_sender(self):
+        self.press_row("a")
+        target = next(item for item, spec in self.dpg.buttons.items()
+                      if spec.get("user_data") == ("b", "before"))
+        callback = self.dpg.buttons[target]["drop_callback"]
+        foreign = self.dpg.item()
+        callback(foreign, "a", ("b", "before"))
+        self.assertEqual(0, self.workspace.session.undo_depth)
+        callback(target, "a", None)  # rejected press cannot be reused
+        self.assertEqual(0, self.workspace.session.undo_depth)
+        self.press_row("a")
+        callback(target, "a", ("c", "after"))
+        self.assertEqual(["a", "b", "c"], [child.node.node_id for child in
+                                         self.workspace.session.node("inner").children])
+        self.assertEqual(1, self.workspace.session.undo_depth)
+
     def test_stale_row_and_drop_callbacks_retired(self):
         item, spec = self.press_row("a")
         target = self.hb.rows["inner"]

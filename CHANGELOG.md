@@ -4,6 +4,11 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Dear PyGui hierarchy drop destination correction (post-v0.5.1 T16B-R2)
+
+- Resolve Before, After and Into from the current registered native sender, even when callback user data is absent; reject unknown senders and retain generation, press, modifier and group guards.
+- Add two simulated regressions for missing and misleading callback data, exact destinations, duplicate release and foreign sender rejection. Expected full discovery 1069. Native acceptance remains pending.
+
 ### Dear PyGui native visibility correction (post-v0.5.1 T16B-R1)
 
 - Avoid idle palette visibility queries and tolerate the optional native visible state field while retaining shown-state and clipped-geometry checks.

@@ -32,6 +32,7 @@ class DearPyGuiDesignerHierarchyPanelHost:
         dpg.delete_item(body, children_only=True)
         binding.rows.clear()
         toggles: dict[str, object] = {}
+        drop_targets: dict[object, tuple[str, str]] = {}
         on_select = metadata["on_select"]
         on_toggle = metadata["on_toggle"]
         on_reparent = metadata["on_reparent"]
@@ -52,12 +53,15 @@ class DearPyGuiDesignerHierarchyPanelHost:
             mode = press[1] if press and press[0] == node_id else selection_mode(dpg)
             dispatch_selection(on_select, node_id, mode)
 
-        def drop(sender, source_id, target):
+        def drop(sender, source_id, _user_data=None):
             if not current() or not dpg.does_item_exist(sender):
                 return
             press = metadata.pop("press", None)
-            if press != (source_id, "replace", True) or not guard():
+            target = drop_targets.get(sender)
+            if target is None or press != (source_id, "replace", True) or not guard():
                 return
+            # Native drop callbacks may omit user_data. The current sender
+            # owns the destination; the payload supplies only the source ID.
             target_id, position = target
             if position == "into":
                 on_reparent(source_id, target_id)
@@ -83,12 +87,13 @@ class DearPyGuiDesignerHierarchyPanelHost:
                 # the original append-as-child gesture.
                 if row.parent_id:
                     for position, caption in (("before", "Before"), ("after", "After")):
-                        dpg.add_button(
+                        target_item = dpg.add_button(
                             label=caption, width=48,
                             user_data=(row.node_id, position),
                             payload_type="salix_designer_hierarchy_node",
                             drop_callback=drop,
                         )
+                        drop_targets[target_item] = (row.node_id, position)
                 label = f"{row.type_key}  [{row.node_id}]"
                 if row.selected:
                     label += "  [Primary]"
@@ -102,10 +107,9 @@ class DearPyGuiDesignerHierarchyPanelHost:
                     user_data=row.node_id,
                     callback=selected,
                     payload_type="salix_designer_hierarchy_node",
-                    drop_callback=lambda sender, source_id, target_id: drop(
-                        sender, source_id, (target_id, "into")
-                    ),
+                    drop_callback=drop,
                 )
+                drop_targets[item] = (row.node_id, "into")
                 binding.rows[row.node_id] = item
                 if row.parent_id and guard():
                     # Native DPG drag payloads carry only the stable node ID.

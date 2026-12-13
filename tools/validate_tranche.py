@@ -21,7 +21,7 @@ from typing import Iterable, Sequence, TextIO
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-DISCOVERY_TEST_COUNT = 1067
+DISCOVERY_TEST_COUNT = 1069
 
 
 @dataclass(frozen=True)
@@ -124,7 +124,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
         ValidationCommand(
             "Post-v0.5.1 Tranche 15B3 simulated Dear PyGui multi-selection",
             (python, "-m", "unittest", "tests.presentation.test_designer_dpg_multi_selection", "-v"),
-            expected_test_count=8,
+            expected_test_count=10,
         ),
         ValidationCommand(
             "Post-v0.5.1 Tranches 16A and 16B alignment semantics and command routing",
@@ -179,7 +179,7 @@ def validation_commands(python_executable: str | Path) -> tuple[ValidationComman
                 "tests.packaging.test_tranche_validation",
                 "-v",
             ),
-            expected_test_count=450,
+            expected_test_count=452,
         ),
         ValidationCommand(
             "GUI component regression",
