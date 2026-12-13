@@ -167,6 +167,7 @@ class DearPyGuiDesignerPreviewResizeHost:
             "handle_draw": None,
             "handle_bounds": None,
             "dragging": False,
+            "press_seen": False,
             "drag_target": None,
             "drag_item": None,
             "start_mouse": None,
@@ -176,7 +177,11 @@ class DearPyGuiDesignerPreviewResizeHost:
         binding = DesignerPreviewResizeBinding(parent, metadata["item"], metadata)
 
         def mouse_down(_sender=None, _app_data=None, _user_data=None):
-            if self.pointer_arbiter is not None and self.pointer_arbiter.palette_dragging:
+            if not self.exists(binding) or metadata.get("press_seen"):
+                return
+            metadata["press_seen"] = True
+            if self.pointer_arbiter is not None and (self.pointer_arbiter.palette_dragging
+                                                      or self.pointer_arbiter.selection_pressed):
                 return
             item = metadata.get("item")
             current = metadata.get("target")
@@ -221,6 +226,9 @@ class DearPyGuiDesignerPreviewResizeHost:
             self._draw_handle(binding)
 
         def mouse_release(_sender=None, _app_data=None, _user_data=None):
+            if not self.exists(binding):
+                return
+            metadata["press_seen"] = False
             if not metadata.get("dragging"):
                 return
             current = metadata.get("drag_target")

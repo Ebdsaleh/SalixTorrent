@@ -125,6 +125,15 @@ class _FakeDearPyGui:
     def get_mouse_pos(self, **_kwargs):
         return self.mouse
 
+    def get_item_parent(self, item):
+        return None
+
+    def is_item_shown(self, item):
+        return self.does_item_exist(item)
+
+    def is_item_visible(self, item):
+        return self.does_item_exist(item)
+
     def is_item_hovered(self, item):
         return item in self.hovered
 

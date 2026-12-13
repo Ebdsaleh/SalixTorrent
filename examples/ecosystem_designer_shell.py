@@ -507,6 +507,15 @@ def _run(backend_name: str, *, smoke_seconds: float = 0.0) -> int:
         CallbackService(on_start=lambda: (preview_selection.refresh(), preview_resize.refresh())),
     )
 
+    # Native viewport outlines track scroll/layout changes independently of
+    # semantic selection and do not refresh or reconstruct the preview.
+    refresh_highlights = getattr(preview_selection_host, "refresh_highlights", None)
+    if callable(refresh_highlights):
+        runtime.services.register(
+            "designer preview outline refresh",
+            CallbackService(on_update=lambda _delta: refresh_highlights(preview_selection.binding)),
+        )
+
     if smoke_seconds > 0.0:
         elapsed = {"value": 0.0}
 

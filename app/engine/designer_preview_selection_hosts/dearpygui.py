@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from app.engine.designer_dpg_drop_geometry import clipped_rect, contains
+from app.engine.designer_dpg_selection_intent import dispatch_selection, selection_mode
 from app.engine.designer_preview_pointer_arbiter import DearPyGuiDesignerPreviewPointerArbiter
 from app.framework.designer_preview_selection import (
     DesignerPreviewSelectionBinding,
@@ -49,49 +50,34 @@ class DearPyGuiDesignerPreviewSelectionHost:
         resolved = []
         for target in targets:
             item = self._target_item(target)
-            resolved.append((target.depth, target.node_id, item, target.selected))
+            resolved.append((target.depth, target.node_id, item, target.selected, target.selection_member))
         resolved.sort(key=lambda value: value[0], reverse=True)
         return resolved
 
-    def _draw_selection(self, binding: DesignerPreviewSelectionBinding) -> None:
+    def refresh_highlights(self, binding: DesignerPreviewSelectionBinding) -> None:
+        """Refresh only changed clipped outlines; drop feedback has its own owner."""
+        if not self.exists(binding):
+            return
         dpg = self._dpg()
         metadata = binding.metadata
-        if not isinstance(metadata, dict):
-            return
-        old = metadata.get("selection_draw")
-        if old is not None:
-            try:
-                if dpg.does_item_exist(old):
-                    dpg.delete_item(old)
-            except Exception:
-                pass
-        metadata["selection_draw"] = None
-
-        selected_item = None
-        for _depth, _node_id, item, selected in metadata.get("ordered", ()):
-            if selected:
-                selected_item = item
-                break
-        if selected_item is None:
-            return
-        try:
-            if not dpg.does_item_exist(selected_item):
-                return
-            minimum = dpg.get_item_rect_min(selected_item)
-            maximum = dpg.get_item_rect_max(selected_item)
-            if not minimum or not maximum:
-                return
-            if maximum[0] <= minimum[0] or maximum[1] <= minimum[1]:
-                return
-            metadata["selection_draw"] = dpg.draw_rectangle(
-                minimum,
-                maximum,
-                color=(72, 178, 255, 255),
-                thickness=2.0,
-                parent=metadata["drawlist"],
-            )
-        except Exception:
-            metadata["selection_draw"] = None
+        draws = metadata["selection_draws"]
+        wanted = {}
+        for _depth, node_id, item, primary, member in metadata["ordered"]:
+            if member:
+                bounds = clipped_rect(dpg, item, binding.surface)
+                if bounds is not None:
+                    wanted[node_id] = (bounds, primary)
+        for node_id, (draw, bounds, primary) in tuple(draws.items()):
+            if wanted.get(node_id) != (bounds, primary) or not dpg.does_item_exist(draw):
+                if dpg.does_item_exist(draw):
+                    dpg.delete_item(draw)
+                draws.pop(node_id)
+        for node_id, (bounds, primary) in wanted.items():
+            if node_id not in draws:
+                colour = (72, 178, 255, 255) if primary else (115, 150, 189, 255)
+                draw = dpg.draw_rectangle(bounds[:2], bounds[2:], color=colour,
+                                          thickness=2.0, parent=metadata["drawlist"])
+                draws[node_id] = (draw, bounds, primary)
 
     def build(
         self,
@@ -104,7 +90,7 @@ class DearPyGuiDesignerPreviewSelectionHost:
             raise TypeError("designer preview-selection on_select callback must be callable")
         dpg = self._dpg()
         ordered = self._ordered_targets(targets)
-        by_id = {node_id: item for _depth, node_id, item, _selected in ordered}
+        by_id = {node_id: item for _depth, node_id, item, _selected, _member in ordered}
         # Preserve semantic preorder in the externally visible binding map.
         mapping = {target.node_id: by_id.get(target.node_id) for target in targets}
 
@@ -113,7 +99,8 @@ class DearPyGuiDesignerPreviewSelectionHost:
         metadata = {
             "handler_registry": handler_registry,
             "drawlist": drawlist,
-            "selection_draw": None,
+            "selection_draws": {},
+            "press_seen": False,
             "drop_draw": None,
             "ordered": ordered,
             "on_select": on_select,
@@ -121,29 +108,35 @@ class DearPyGuiDesignerPreviewSelectionHost:
         binding = DesignerPreviewSelectionBinding(parent, mapping, metadata)
 
         def pressed(_sender=None, _app_data=None, _user_data=None):
-            # Selection happens on pointer-down, never on release.  When the
-            # pointer is inside the active resize handle, that gesture owns the
-            # press and selection must remain unchanged.
-            if self.pointer_arbiter is not None:
-                x, y = self._mouse_position(dpg)
-                if self.pointer_arbiter.blocks_selection(x, y):
+            if not self.exists(binding) or metadata.get("press_seen"):
+                return
+            # A held-button event is not a second click. Latch even when the
+            # initial press belongs to another surface or direct manipulation.
+            metadata["press_seen"] = True
+            x, y = self._mouse_position(dpg)
+            if self.pointer_arbiter is not None and self.pointer_arbiter.blocks_selection(x, y):
+                return
+            for _depth, node_id, item, _primary, _member in tuple(metadata.get("ordered", ())):
+                if item is not None and dpg.does_item_exist(item) and dpg.is_item_hovered(item):
+                    if self.pointer_arbiter is not None:
+                        self.pointer_arbiter.begin_selection_press()
+                    dispatch_selection(on_select, node_id, selection_mode(dpg))
                     return
-            for _depth, node_id, item, _selected in tuple(metadata.get("ordered", ())):
-                if item is None:
-                    continue
-                try:
-                    if dpg.does_item_exist(item) and dpg.is_item_hovered(item):
-                        on_select(node_id)
-                        return
-                except Exception:
-                    continue
+
+        def released(*_):
+            if self.exists(binding):
+                metadata["press_seen"] = False
+                if self.pointer_arbiter is not None:
+                    self.pointer_arbiter.end_selection_press()
 
         dpg.add_mouse_down_handler(
             button=dpg.mvMouseButton_Left,
             callback=pressed,
             parent=handler_registry,
         )
-        self._draw_selection(binding)
+        dpg.add_mouse_release_handler(button=dpg.mvMouseButton_Left, callback=released,
+                                      parent=handler_registry)
+        self.refresh_highlights(binding)
         return binding
 
     def update(
@@ -156,18 +149,18 @@ class DearPyGuiDesignerPreviewSelectionHost:
         self.highlight_drop(binding, None)
         ordered = self._ordered_targets(targets)
         binding.targets.clear()
-        by_id = {node_id: item for _depth, node_id, item, _selected in ordered}
+        by_id = {node_id: item for _depth, node_id, item, _selected, _member in ordered}
         for target in targets:
             binding.targets[target.node_id] = by_id.get(target.node_id)
         assert isinstance(binding.metadata, dict)
         binding.metadata["ordered"] = ordered
-        self._draw_selection(binding)
+        self.refresh_highlights(binding)
 
     def drop_target(self, binding, x, y):
         if not self.exists(binding):
             return None
         dpg = self._dpg()
-        for _depth, node_id, item, _selected in binding.metadata["ordered"]:
+        for _depth, node_id, item, _selected, _member in binding.metadata["ordered"]:
             if contains(clipped_rect(dpg, item, binding.surface), x, y):
                 return node_id
         return None
@@ -211,7 +204,12 @@ class DearPyGuiDesignerPreviewSelectionHost:
         metadata = binding.metadata
         if not isinstance(metadata, dict):
             return
-        for key in ("drop_draw", "selection_draw", "handler_registry", "drawlist"):
+        if self.pointer_arbiter is not None:
+            self.pointer_arbiter.end_selection_press()
+        for draw, _bounds, _primary in metadata.get("selection_draws", {}).values():
+            if dpg.does_item_exist(draw):
+                dpg.delete_item(draw)
+        for key in ("drop_draw", "handler_registry", "drawlist"):
             item = metadata.get(key)
             if item is None:
                 continue

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.engine.designer_dpg_selection_intent import dispatch_selection, selection_mode
 from app.framework.designer_hierarchy import DesignerHierarchyRow
 from app.framework.designer_hierarchy_panel import DesignerHierarchyPanelBinding
 
@@ -34,6 +35,34 @@ class DearPyGuiDesignerHierarchyPanelHost:
         on_select = metadata["on_select"]
         on_toggle = metadata["on_toggle"]
         on_reparent = metadata["on_reparent"]
+        metadata["rows"] = rows
+        generation = metadata.get("generation", 0) + 1
+        metadata["generation"] = generation
+        metadata["press"] = None
+        group_selected = sum(row.selection_member for row in rows) > 1
+        guard = metadata.get("can_start_drag", lambda: not group_selected)
+
+        def current():
+            return self.exists(binding) and metadata.get("generation") == generation
+
+        def selected(sender, _app_data, node_id):
+            if not current() or binding.rows.get(node_id) != sender:
+                return
+            press = metadata.pop("press", None)
+            mode = press[1] if press and press[0] == node_id else selection_mode(dpg)
+            dispatch_selection(on_select, node_id, mode)
+
+        def drop(sender, source_id, target):
+            if not current() or not dpg.does_item_exist(sender):
+                return
+            press = metadata.pop("press", None)
+            if press != (source_id, "replace", True) or not guard():
+                return
+            target_id, position = target
+            if position == "into":
+                on_reparent(source_id, target_id)
+            else:
+                on_reparent(source_id, target_id, position)
 
         for row in rows:
             with dpg.group(parent=body, horizontal=True):
@@ -58,25 +87,27 @@ class DearPyGuiDesignerHierarchyPanelHost:
                             label=caption, width=48,
                             user_data=(row.node_id, position),
                             payload_type="salix_designer_hierarchy_node",
-                            drop_callback=lambda _s, source_id, target: on_reparent(
-                                source_id, target[0], target[1]
-                            ),
+                            drop_callback=drop,
                         )
                 label = f"{row.type_key}  [{row.node_id}]"
+                if row.selected:
+                    label += "  [Primary]"
+                elif row.secondary_selected:
+                    label += "  [Selected]"
                 if row.focused:
                     label += "  *"
                 item = dpg.add_selectable(
                     label=label,
-                    default_value=bool(row.selected),
+                    default_value=bool(row.selection_member),
                     user_data=row.node_id,
-                    callback=lambda _s, _a, node_id: on_select(node_id),
+                    callback=selected,
                     payload_type="salix_designer_hierarchy_node",
-                    drop_callback=lambda _s, source_id, target_id: on_reparent(
-                        source_id, target_id
+                    drop_callback=lambda sender, source_id, target_id: drop(
+                        sender, source_id, (target_id, "into")
                     ),
                 )
                 binding.rows[row.node_id] = item
-                if row.parent_id:
+                if row.parent_id and guard():
                     # Native DPG drag payloads carry only the stable node ID.
                     # Reparent/slot/history policy remains in the framework
                     # presenter and immutable snapshot model.
@@ -118,8 +149,29 @@ class DearPyGuiDesignerHierarchyPanelHost:
                 "toggles": {},
             },
         )
+        registry = dpg.add_handler_registry()
+        binding.metadata["press_registry"] = registry
+
+        def record_press(*_):
+            if not self.exists(binding):
+                return
+            metadata = binding.metadata
+            metadata["press"] = None
+            for node_id, item in binding.rows.items():
+                if dpg.does_item_exist(item) and dpg.is_item_hovered(item):
+                    mode = selection_mode(dpg)
+                    allowed = metadata.get("can_start_drag", lambda: True)()
+                    metadata["press"] = (node_id, mode, bool(allowed))
+                    break
+
+        dpg.add_mouse_click_handler(button=dpg.mvMouseButton_Left, callback=record_press,
+                                    parent=registry)
         self._populate(binding, rows)
         return binding
+
+    def set_drag_guard(self, binding, guard):
+        binding.metadata["can_start_drag"] = guard
+        self._populate(binding, binding.metadata["rows"])
 
     def update(
         self,
@@ -136,6 +188,9 @@ class DearPyGuiDesignerHierarchyPanelHost:
 
     def dispose(self, binding: DesignerHierarchyPanelBinding) -> None:
         dpg = self._dpg()
+        registry = binding.metadata.get("press_registry")
+        if registry is not None and dpg.does_item_exist(registry):
+            dpg.delete_item(registry)
         if dpg.does_item_exist(binding.panel):
             dpg.delete_item(binding.panel)
         binding.rows.clear()

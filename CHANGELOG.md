@@ -4,6 +4,12 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Ecosystem Extraction — Interactive Dear PyGui multi-selection (post-v0.5.1 Tranche 15B3)
+
+- Route hierarchy and preview modifier selection with primary/secondary feedback, clipped cached outlines and group-origin drag guards.
+- Prevent repeated held-button selection and resize takeover of a selection-owned press; preserve existing palette/resize arbitration and checked semantic commands.
+- Add eight simulated adapter regressions; expected discovery 1041. Dear PyGui native visual/input testing and Windows acceptance remain outstanding.
+
 ### Ecosystem Extraction — Interactive Tkinter multi-selection (post-v0.5.1 Tranche 15B2)
 
 - Route ordinary/Shift/Ctrl clicks to replace/add/toggle selection in hierarchy and preview, with primary/secondary row and outline feedback.
