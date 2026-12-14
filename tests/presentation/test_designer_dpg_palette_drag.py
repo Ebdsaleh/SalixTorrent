@@ -47,6 +47,11 @@ class SimulatedDPG(_FakeDearPyGui):
     def get_item_parent(self, item):
         return self.parents.get(item)
 
+    def draw_text(self, position, text, **_kwargs):
+        item = self._id()
+        self.drawn[item] = (tuple(position), text)
+        return item
+
     def is_item_shown(self, item):
         return item not in self.hidden
 
@@ -278,6 +283,96 @@ class DPGPaletteDragTests(unittest.TestCase):
         self.assertEqual(1, len(self.inserts))
         self.assertEqual(1, self.workspace.session.undo_depth)
         self.assertEqual([], self.errors)
+
+    def test_palette_source_border_is_immediate_and_clears_after_checked_drop(self):
+        self.press()
+        metadata = self.binding.metadata
+        source = metadata.get("feedback_source_draw")
+        self.assertIsNotNone(source)
+        self.assertEqual(((5, 5), (48, 25)), self.dpg.drawn[source])
+        self.assertIsNone(metadata.get("feedback_cursor_draw"))
+        self.assertEqual("pressed", metadata.get("feedback_phase"))
+        self.move()
+        self.assertEqual("valid", metadata["feedback_phase"])
+        self.assertIsNotNone(metadata.get("feedback_cursor_draw"))
+        caption = self.dpg.drawn[metadata["feedback_label_draw"]][1]
+        self.assertEqual("Drop Label", caption)
+        self.assertIsNotNone(self.preview.metadata.get("drop_draw"))
+        self.release()
+        for key in ("feedback_source_draw", "feedback_cursor_draw",
+                    "feedback_label_draw", "feedback_source_bounds"):
+            self.assertNotIn(key, metadata)
+        self.assertNotIn(source, self.dpg.drawn)
+        self.assertEqual(1, self.workspace.session.undo_depth)
+        self.assertEqual(1, len(self.inserts))
+
+    def test_palette_source_outlines_entire_native_row_when_measured(self):
+        group = self.dpg.parents[self.handle]
+        self.dpg.rects[group] = ((0, 2), (90, 30))
+        self.press()
+        draw = self.binding.metadata["feedback_source_draw"]
+        self.assertEqual(((0, 2), (90, 30)), self.dpg.drawn[draw])
+        self.release()
+        self.assertNotIn(draw, self.dpg.drawn)
+        self.assertEqual(0, self.workspace.session.undo_depth)
+
+    def test_palette_pending_and_invalid_destination_are_visible_but_inert(self):
+        self.press()
+        metadata = self.binding.metadata
+        self.dpg.mouse = (12, 10)
+        for callback in self.dpg.mouse_move:
+            callback()
+        self.assertEqual("pressed", metadata["feedback_phase"])
+        self.assertIsNone(metadata.get("feedback_cursor_draw"))
+        self.move(190, 30)  # deepest leaf is not a legal container
+        self.assertEqual("dragging", metadata["feedback_phase"])
+        self.assertIsNotNone(metadata.get("feedback_source_draw"))
+        self.assertIsNotNone(metadata.get("feedback_cursor_draw"))
+        self.assertEqual("Dragging Label",
+                         self.dpg.drawn[metadata["feedback_label_draw"]][1])
+        self.assertIsNone(self.preview.metadata.get("drop_draw"))
+        self.release()
+        self.assertIsNone(metadata.get("feedback_source_draw"))
+        self.assertIsNone(metadata.get("feedback_cursor_draw"))
+        self.assertEqual(0, self.workspace.session.undo_depth)
+        self.assertEqual([], self.inserts)
+
+    def test_palette_visual_feedback_cleans_on_escape_refresh_and_dispose(self):
+        self.press()
+        self.move()
+        metadata = self.binding.metadata
+        first_source = metadata.get("feedback_source_draw")
+        first_drawlist = metadata["feedback_drawlist"]
+        self.dpg.escapes[-1]()
+        self.assertNotIn("feedback_source_draw", metadata)
+        self.assertNotIn(first_source, self.dpg.drawn)
+        self.assertTrue(self.arbiter.palette_dragging)
+        self.release()
+        self.assertFalse(self.arbiter.palette_dragging)
+
+        self.press()
+        self.assertIsNotNone(metadata.get("feedback_source_draw"))
+        self.palette.refresh()
+        self.assertIsNone(self.drag.token)
+        self.assertNotIn("feedback_source_draw", metadata)
+        self.release()
+        self.palette.dispose()
+        self.assertFalse(self.dpg.does_item_exist(first_drawlist))
+        self.assertEqual([], self.inserts)
+
+    def test_palette_optional_draw_failure_keeps_checked_drag_functional(self):
+        def unavailable_text(*_args, **_kwargs):
+            raise RuntimeError("simulated overlay text failure")
+        self.dpg.draw_text = unavailable_text
+        self.press()
+        self.assertIsNotNone(self.drag.token)
+        self.move()
+        self.assertIsNotNone(self.drag.token)
+        self.assertIsNone(self.binding.metadata.get("feedback_source_draw"))
+        self.release()
+        self.assertEqual(1, len(self.inserts))
+        self.assertEqual(1, self.workspace.session.undo_depth)
+        self.assertFalse(self.arbiter.palette_dragging)
 
     def test_clipped_exact_deepest_target(self):
         self.assertEqual("leaf", self.selection.drop_target(self.preview, 190, 30))

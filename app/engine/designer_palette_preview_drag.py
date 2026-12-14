@@ -75,6 +75,7 @@ class PalettePreviewDrag:
                 self.cancel()
             else:
                 self.highlight(feedback.target_id)
+            return feedback
         except Exception as exc:
             self._trace("motion_error", error=repr(exc))
             self.cancel()

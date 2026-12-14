@@ -4,6 +4,12 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Dear PyGui palette source and gesture visual feedback (post-v0.5.1 T16B-R7)
+
+- Add a transient viewport overlay for palette dragging: blue source border immediately when a dedicated Drag handle is acquired, amber source border and pointer-following label after drag threshold, and green feedback when a legal exact preview target is found. Existing preview-target green outline remains independently owned.
+- Remove the overlay on release, Escape, refresh, lost press or disposal. Preserve source click activation, pointer arbitration, checked insertion and invalid-target rejection. No document mutation from drawing.
+- Add five simulated feedback regressions (source, full native row, valid, invalid, cancel/refresh/dispose, optional rendering failure); expected 29 simulated palette tests, 464 designer/relocation and 1081 full discovery. Disposable overlay errors do not abort valid drag gestures. R6 Windows validation passed; R7 native acceptance pending.
+
 ### Native drag acceptance test reliability (post-v0.5.1 T16B-R6)
 
 - Correct the R5 negative Dear PyGui palette test to invoke the registered click callback without the helper that silently restores source hover. The asserted nonhovered path now tests the intended behavior, including pointer-arbiter non-ownership.

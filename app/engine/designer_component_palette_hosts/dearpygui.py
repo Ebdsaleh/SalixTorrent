@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.engine.designer_dpg_drop_geometry import clipped_rect, contains, visible_or_shown
+from app.engine.designer_dpg_drop_geometry import _rect, clipped_rect, contains, visible_or_shown
 from app.framework.designer_component_palette import (
     DesignerComponentPaletteBinding,
     DesignerComponentPaletteState,
@@ -49,6 +49,8 @@ class DearPyGuiDesignerComponentPaletteHost:
 
         self._cancel_drag(binding)
         metadata["drag_items"] = {}
+        metadata["drag_labels"] = {}
+        metadata["drag_rows"] = {}
         metadata.pop("idle_motion_logged", None)
         metadata["state"] = state
         dpg.delete_item(body, children_only=True)
@@ -73,6 +75,8 @@ class DearPyGuiDesignerComponentPaletteHost:
                     parent = dpg.add_group(horizontal=True, parent=header)
                     handle = dpg.add_button(label="Drag", width=44, parent=parent, enabled=enabled)
                     metadata["drag_items"][handle] = entry.component_type_key
+                    metadata["drag_labels"][handle] = entry.label
+                    metadata["drag_rows"][handle] = parent
                 item = dpg.add_button(
                     label=f"{entry.label}{suffix}",
                     parent=parent,
@@ -111,8 +115,57 @@ class DearPyGuiDesignerComponentPaletteHost:
             self.enable_drag(binding, self._drag)
         return binding
 
+    def _clear_drag_drawings(self, binding):
+        """Remove only transient viewport drawings, never document items."""
+        dpg = self._dpg()
+        metadata = binding.metadata
+        for key in ("feedback_source_draw", "feedback_cursor_draw",
+                    "feedback_label_draw"):
+            item = metadata.pop(key, None)
+            if item is not None and dpg.does_item_exist(item):
+                dpg.delete_item(item)
+
+    def _draw_drag_feedback(self, binding, *, dragging=False,
+                            x=None, y=None, valid=False):
+        """Source border from press; floating pointer hint after threshold."""
+        dpg = self._dpg()
+        metadata = binding.metadata
+        self._clear_drag_drawings(binding)
+        drawlist = metadata.get("feedback_drawlist")
+        bounds = metadata.get("feedback_source_bounds")
+        if drawlist is None or not dpg.does_item_exist(drawlist) or bounds is None:
+            return
+        colour = ((55, 201, 121, 255) if valid else
+                  (247, 177, 66, 255) if dragging else
+                  (77, 158, 250, 255))
+        try:
+            metadata["feedback_source_draw"] = dpg.draw_rectangle(
+                bounds[:2], bounds[2:], color=colour, thickness=2.5,
+                parent=drawlist,
+            )
+            if dragging and x is not None and y is not None:
+                metadata["feedback_cursor_draw"] = dpg.draw_rectangle(
+                    (x + 12, y + 10), (x + 28, y + 26),
+                    color=colour, thickness=2.0, parent=drawlist,
+                )
+                caption = str(metadata.get("feedback_source_label", "Component"))
+                text = ("Drop " if valid else "Dragging ") + caption
+                metadata["feedback_label_draw"] = dpg.draw_text(
+                    (x + 32, y + 13), text, color=colour, size=13,
+                    parent=drawlist,
+                )
+        except Exception as exc:
+            # A disposable visual affordance is never a reason to abort a
+            # valid pointer gesture or checked insertion transaction.
+            self._trace("feedback_unavailable", error=repr(exc))
+            self._clear_drag_drawings(binding)
+
     def _cancel_drag(self, binding, *, release_pointer=False):
         metadata = binding.metadata
+        self._clear_drag_drawings(binding)
+        for key in ("feedback_source_bounds", "feedback_source_label",
+                    "feedback_phase"):
+            metadata.pop(key, None)
         drag = metadata.get("drag")
         if drag is None:
             return
@@ -133,6 +186,7 @@ class DearPyGuiDesignerComponentPaletteHost:
         metadata["drag"] = drag
         registry = dpg.add_handler_registry()
         metadata["drag_registry"] = registry
+        metadata["feedback_drawlist"] = dpg.add_viewport_drawlist(front=True)
         self._populate(binding, metadata["state"])
 
         def position():
@@ -181,6 +235,19 @@ class DearPyGuiDesignerComponentPaletteHost:
                                 accepted=accepted)
                     if not accepted:
                         self._cancel_drag(binding, release_pointer=True)
+                    else:
+                        row = metadata["drag_rows"].get(item)
+                        row_bounds = _rect(dpg, row) if row is not None else None
+                        # When the native row is measurable, outline the whole
+                        # component entry, not just its small Drag handle.
+                        metadata["feedback_source_bounds"] = (
+                            row_bounds if contains(row_bounds, x, y) else bounds
+                        )
+                        metadata["feedback_source_label"] = metadata["drag_labels"].get(item, key)
+                        metadata["feedback_phase"] = "pressed"
+                        self._draw_drag_feedback(binding)
+                        self._trace("feedback", phase="pressed",
+                                    key=key, source=item)
                 except Exception:
                     self._cancel_drag(binding, release_pointer=True)
                     raise
@@ -222,7 +289,18 @@ class DearPyGuiDesignerComponentPaletteHost:
             if not live():
                 return
             try:
-                drag.motion(*position())
+                x, y = position()
+                feedback = drag.motion(x, y)
+                if drag.token is not None and feedback is not None:
+                    dragging = feedback.disposition == "drag"
+                    valid = dragging and feedback.target_id is not None
+                    phase = "valid" if valid else "dragging" if dragging else "pressed"
+                    self._draw_drag_feedback(binding, dragging=dragging,
+                                             x=x, y=y, valid=valid)
+                    if metadata.get("feedback_phase") != phase:
+                        metadata["feedback_phase"] = phase
+                        self._trace("feedback", phase=phase,
+                                    target=feedback.target_id)
             finally:
                 if drag.token is None:
                     self._cancel_drag(binding)
@@ -268,9 +346,10 @@ class DearPyGuiDesignerComponentPaletteHost:
             self._drag_binding = None
         if isinstance(binding.metadata, dict):
             self._cancel_drag(binding, release_pointer=True)
-            registry = binding.metadata.get("drag_registry")
-            if registry is not None and dpg.does_item_exist(registry):
-                dpg.delete_item(registry)
+            for key in ("drag_registry", "feedback_drawlist"):
+                item = binding.metadata.get(key)
+                if item is not None and dpg.does_item_exist(item):
+                    dpg.delete_item(item)
         if dpg.does_item_exist(binding.panel):
             dpg.delete_item(binding.panel)
         binding.items.clear()
