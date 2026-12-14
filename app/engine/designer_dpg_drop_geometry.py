@@ -65,13 +65,15 @@ def _sparse_child_window_mount(dpg, mount):
     return False
 
 
-def clipped_rect(dpg, item, mount, *, native_hover=False):
+def clipped_rect(dpg, item, mount, *, native_hover=False,
+                 captured_pointer=None):
     """Require measured target, shown ancestry and applicable native clipping.
 
-    Native Dear PyGui child windows can lack the optional rect_min state field.
-    Only an actual native-hovered descendant can tolerate that exact missing
-    mount field, with positive target geometry and known ancestry. Geometry-
-    only callers keep strict rejection. Groups/headers do not clip children.
+    An actual native-hovered item may tolerate a missing child-window rect_min.
+    While an *already owned* palette drag is in progress, the preview host may
+    also supply its current pointer position. This permits exact geometric
+    target hit testing when Dear ImGui suppresses hover on an active drag.
+    Other callers remain strict; no ancestor promotion or unbounded geometry.
     """
     seen = set()
     bounds = None
@@ -84,10 +86,15 @@ def clipped_rect(dpg, item, mount, *, native_hover=False):
             clips = current in (item, mount) or _clips_descendants(dpg, current)
             rect = _rect(dpg, current) if clips else None
             if current == mount and rect is None:
-                if (native_hover and bounds is not None
-                        and _sparse_child_window_mount(dpg, mount)
-                        and dpg.is_item_hovered(item)):
-                    return bounds if visible_or_shown(dpg, mount) else None
+                if bounds is not None and _sparse_child_window_mount(dpg, mount):
+                    hover_proven = native_hover and dpg.is_item_hovered(item)
+                    capture_proven = (
+                        captured_pointer is not None
+                        and len(captured_pointer) == 2
+                        and contains(bounds, *captured_pointer)
+                    )
+                    if hover_proven or capture_proven:
+                        return bounds if visible_or_shown(dpg, mount) else None
                 return None
             if current == item and rect is None:
                 return None

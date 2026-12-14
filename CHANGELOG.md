@@ -4,6 +4,12 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Captured palette-drag target feedback (post-v0.5.1 T16B-R8)
+
+- R7 Windows validator passed (1081 tests per full discovery, one expected skip). The native R7 trace confirmed a checked Label insert to designer-surface-root at release but showed no live destination target on any motion event; a second Button drag was cancelled over an unconfirmed destination.
+- During an already arbiter-owned palette drag only, allow the exact measured descendant bounds and current pointer coordinates to prove the sparse Dear PyGui child-window mount hit when native item hover is suppressed by the active source. Keep shown/visible ancestry, clipping by measurable regions, deepest exact target, semantic planner rejection and the source-press native hover guard. Use the same capture proof to render green preview drop outlines.
+- Add positive native-hover-suppression and negative exact-leaf, hidden, noncapture and out-of-rect simulated regressions. Expected palette 31, designer/relocation 466, full discovery 1083. R8 native live-feedback and independent acceptance pending.
+
 ### Dear PyGui palette source and gesture visual feedback (post-v0.5.1 T16B-R7)
 
 - Add a transient viewport overlay for palette dragging: blue source border immediately when a dedicated Drag handle is acquired, amber source border and pointer-following label after drag threshold, and green feedback when a legal exact preview target is found. Existing preview-target green outline remains independently owned.

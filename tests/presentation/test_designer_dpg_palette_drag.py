@@ -284,6 +284,43 @@ class DPGPaletteDragTests(unittest.TestCase):
         self.assertEqual(1, self.workspace.session.undo_depth)
         self.assertEqual([], self.errors)
 
+    def test_sparse_preview_active_drag_hits_without_native_target_hover(self):
+        # Native Dear ImGui keeps the source button active while dragging.
+        # During mouse motion it may not mark the preview target hovered.
+        self._simulate_sparse_native_mounts(preview=True)
+        self.press()
+        self.assertTrue(self.arbiter.palette_dragging)
+        self.dpg.hovered = {self.handle}
+        self.move(125, 40)
+        self.assertEqual("root", self.selection.drop_target(self.preview, 125, 40))
+        self.assertIsNotNone(self.preview.metadata.get("drop_draw"))
+        self.release()
+        self.assertEqual(1, len(self.inserts))
+        self.assertEqual(1, self.workspace.session.undo_depth)
+        self.assertFalse(self.arbiter.palette_dragging)
+        self.assertIsNone(self.selection.drop_target(self.preview, 125, 40))
+
+    def test_sparse_preview_drag_respects_exact_leaf_hidden_and_pointer_bounds(self):
+        self._simulate_sparse_native_mounts(preview=True)
+        self.assertIsNone(self.selection.drop_target(self.preview, 125, 40))
+        self.press()
+        self.dpg.hovered = {self.handle}
+        self.assertIsNone(clipped_rect(
+            self.dpg, self.root_item, self.mount,
+            captured_pointer=(99, 40),
+        ))
+        self.dpg.hidden.add(self.mount)
+        self.move(125, 40)
+        self.assertIsNone(self.selection.drop_target(self.preview, 125, 40))
+        self.dpg.hidden.clear()
+        self.move(190, 30)
+        self.assertEqual("leaf", self.selection.drop_target(self.preview, 190, 30))
+        self.assertIsNone(self.preview.metadata.get("drop_draw"))
+        self.release()
+        self.assertEqual([], self.inserts)
+        self.assertEqual(0, self.workspace.session.undo_depth)
+        self.assertFalse(self.arbiter.palette_dragging)
+
     def test_palette_source_border_is_immediate_and_clears_after_checked_drop(self):
         self.press()
         metadata = self.binding.metadata

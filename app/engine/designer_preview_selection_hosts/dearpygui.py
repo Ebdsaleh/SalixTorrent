@@ -156,15 +156,23 @@ class DearPyGuiDesignerPreviewSelectionHost:
         binding.metadata["ordered"] = ordered
         self.refresh_highlights(binding)
 
+    def _palette_capture_point(self, x, y):
+        """Geometric fallback only while the shared arbiter owns a palette drag."""
+        if self.pointer_arbiter is not None and self.pointer_arbiter.palette_dragging:
+            return float(x), float(y)
+        return None
+
     def drop_target(self, binding, x, y):
         if not self.exists(binding):
             return None
         dpg = self._dpg()
+        capture = self._palette_capture_point(x, y)
         for _depth, node_id, item, _selected, _member in binding.metadata["ordered"]:
             if item is None or not dpg.does_item_exist(item):
                 continue
             bounds = clipped_rect(dpg, item, binding.surface,
-                                  native_hover=dpg.is_item_hovered(item))
+                                  native_hover=dpg.is_item_hovered(item),
+                                  captured_pointer=capture)
             if contains(bounds, x, y):
                 return node_id
         return None
@@ -180,8 +188,12 @@ class DearPyGuiDesignerPreviewSelectionHost:
         if node_id is None or not self.exists(binding):
             return
         item = binding.targets.get(node_id)
+        capture = None
+        if self.pointer_arbiter is not None and self.pointer_arbiter.palette_dragging:
+            capture = self._palette_capture_point(*self._mouse_position(dpg))
         bounds = (clipped_rect(dpg, item, binding.surface,
-                               native_hover=dpg.is_item_hovered(item))
+                               native_hover=dpg.is_item_hovered(item),
+                               captured_pointer=capture)
                   if item is not None and dpg.does_item_exist(item) else None)
         if bounds is not None:
             metadata["drop_draw"] = dpg.draw_rectangle(
