@@ -4,6 +4,12 @@ Notable SalixTorrent changes are recorded here.
 
 ## Unreleased
 
+### Native drag acceptance test reliability (post-v0.5.1 T16B-R6)
+
+- Correct the R5 negative Dear PyGui palette test to invoke the registered click callback without the helper that silently restores source hover. The asserted nonhovered path now tests the intended behavior, including pointer-arbiter non-ownership.
+- Position and raise the test-owned Tkinter window before screen-space exact-target assertions, require viewable geometry, and include root, mount and hit context if the intermittent miss recurs. This does not weaken runtime hit-testing or alter semantic drop policy. Expected test counts remain palette 24, Tkinter 51, designer/relocation 459 and discovery 1076.
+- R5 Windows gate failed. R6 still requires a combined Windows validator run and native Dear PyGui palette acceptance before the tranche can be accepted.
+
 ### Sparse Dear PyGui child-window geometry (post-v0.5.1 T16B-R5)
 
 - Allow a narrowly scoped native-hover-confirmed geometry fallback only when an enclosing real Dear PyGui child window omits rect_min. Retain measured target geometry, shown ancestry, actual measurable clipping, checked target planning and rejection of hidden, unhovered or unrelated missing-state cases.

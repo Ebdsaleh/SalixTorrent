@@ -775,7 +775,17 @@ class TkinterBackendLiveTests(unittest.TestCase):
         palette_host.enable_drag(binding, drag)
         tree = binding.metadata["tree"]
         try:
+            # A full discovery can leave the Windows test window behind other
+            # top-level windows. winfo_containing is a screen-space query:
+            # put this test-owned window on-screen and raise it before probing.
+            self.root.geometry("640x480+24+24")
             self.root.deiconify()
+            self.root.lift()
+            # On Windows, other desktop windows can obscure a real Tk root
+            # during full discovery even when the widget geometry is valid.
+            # Keep this test's native window on top only for the gesture.
+            if sys.platform == "win32":
+                self.root.attributes("-topmost", True)
             self.root.update()
             x, y, w, h = tree.bbox(binding.items["control.label"], "drag")
             x, y = x+w//2, y+h//2
@@ -783,7 +793,13 @@ class TkinterBackendLiveTests(unittest.TestCase):
             mount = selection.binding.targets["target"].mount
             tx = mount.winfo_rootx()+mount.winfo_width()-10
             ty = mount.winfo_rooty()+mount.winfo_height()-10
-            self.assertEqual("target", selection_host.drop_target(selection.binding, tx, ty))
+            self.assertTrue(mount.winfo_viewable(), "preview target must be mapped before hit-testing")
+            self.assertEqual(
+                "target", selection_host.drop_target(selection.binding, tx, ty),
+                f"native Tk hit missed target: root={self.root.geometry()}, "
+                f"mount={(mount.winfo_rootx(), mount.winfo_rooty(), mount.winfo_width(), mount.winfo_height())}, "
+                f"hit={self.root.winfo_containing(tx, ty)!s}",
+            )
             def press():
                 tree.event_generate("<ButtonPress-1>", x=x, y=y)
                 self.root.update()
@@ -810,6 +826,8 @@ class TkinterBackendLiveTests(unittest.TestCase):
             self.assertTrue(workspace.undo())
             self.assertTrue(workspace.redo())
         finally:
+            if sys.platform == "win32":
+                self.root.attributes("-topmost", False)
             palette.dispose()
             selection.dispose()
             workspace.close()

@@ -247,8 +247,14 @@ class DPGPaletteDragTests(unittest.TestCase):
                                        native_hover=True))
         self.dpg.invisible.clear()
         self.dpg.hovered.clear()
-        self.press()
+        self.dpg.mouse = (10, 10)
+        self.assertFalse(self.dpg.is_item_hovered(self.handle))
+        # The test helper press() deliberately sets hover on the source.
+        # Dispatch the real registered native callback directly for this
+        # negative case instead of making the handle hovered again.
+        self.dpg.clicks[-1]()
         self.assertIsNone(self.drag.token)
+        self.assertFalse(self.arbiter.palette_dragging)
         self.assertEqual([], self.inserts)
         self.assertEqual(0, self.workspace.session.undo_depth)
 
